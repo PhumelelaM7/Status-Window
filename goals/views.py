@@ -86,4 +86,10 @@ def toggle_goal_complete(request, goal_id):
 
         goal.save()
 
+        # 50 points for completing a goal. Undoing it takes them back.
+            if goal.is_completed:
+                request.user.profile.adjust_points(50)
+            else:
+                request.user.profile.adjust_points(-50)
+
     return redirect("goal_detail", goal_id=goal_id)

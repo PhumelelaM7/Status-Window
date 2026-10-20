@@ -203,6 +203,12 @@ def toggle_quest_complete(request, quest_id):
 
         quest.save()
 
+        # 10 points for completing a quest. Undoing it takes them back.
+            if quest.is_completed:
+                request.user.profile.adjust_points(10)
+            else:
+                request.user.profile.adjust_points(-10)
+
         # Redirect back to whichever day this quest belongs to
         return redirect(
             "today_schedule_dated",

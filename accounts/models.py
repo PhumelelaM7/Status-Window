@@ -27,6 +27,19 @@ class Profile(models.Model):
     # this model exists.
     points = models.IntegerField(default=0)
 
+
+    def adjust_points(self, delta):
+        """Add or subtract points, and never let the total go below zero.
+
+        delta is positive when something is completed and negative
+        when that completion is undone. update_fields avoids
+        rewriting the rest of the row.
+        """
+
+        self.points = max(0, self.points + delta)
+        self.save(update_fields=["points"])
+
+
     def __str__(self):
         # Shown in the admin panel - falls back to the username if
         # no display name has been set yet
