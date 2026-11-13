@@ -7,3 +7,4 @@ schedule_data.json
 .DS_Store
 db.sqlite3
 venv/
+.env
