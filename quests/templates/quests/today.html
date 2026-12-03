@@ -28,6 +28,12 @@
         Set your start time. Clear quests as you go. Fall behind, and reschedule as needed.
     </p>
 
+    {% if messages %}
+        {% for message in messages %}
+            <p class="flash-message">{{ message }}</p>
+        {% endfor %}
+    {% endif %}
+
     <!-- General notes for the whole day — always visible, even -->
     <!-- before the day has been started (this is the reflection step) -->
     <details class="day-notes" open>
@@ -59,7 +65,7 @@
 
     {% else %}
 
-        <!-- Prominent action row: add a quest, view goals -->
+        <!-- Prominent action row: add a quest, view goals, report -->
         <div class="action-row">
             <a href="{% url 'add_quest' %}" class="action-btn action-btn-purple">
                 + Add a new quest
@@ -67,6 +73,18 @@
             <a href="{% url 'goal_list' %}" class="action-btn">
                 View all goals
             </a>
+            {% if is_today %}
+                <!-- Only today's view: the report always targets -->
+                <!-- the real current day, not the day being browsed -->
+                <form method="post" action="{% url 'report_daily_quests' %}">
+                    {% csrf_token %}
+                    <button type="submit"
+                            class="action-btn"
+                            title="Mark today's flagged daily quests complete">
+                        Report
+                    </button>
+                </form>
+            {% endif %}
         </div>
 
         <p><strong>Start time:</strong> {{ day_schedule.start_time }}</p>

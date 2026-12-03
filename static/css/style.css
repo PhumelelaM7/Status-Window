@@ -102,6 +102,11 @@ input, textarea, select {
     font-size: 1rem;
 }
 
+/* Checkboxes shouldn't stretch to the full field width. */
+input[type="checkbox"] {
+    width: auto;
+}
+
 button {
     background-color: #4fd8ff;
     color: #0a0e1a;
@@ -626,6 +631,31 @@ button:hover {
 
 .action-btn-purple:hover {
     background-color: rgba(177, 156, 255, 0.15);
+}
+
+/* The Report control is a real button inside the action row, so */
+/* it needs to sit inline with the links and keep their outline. */
+.action-row form {
+    display: flex;
+    margin: 0;
+}
+
+button.action-btn {
+    background-color: #121a2e;
+    color: #4fd8ff;
+    border: 1px solid #4fd8ff;
+}
+
+button.action-btn:hover {
+    background-color: #1a2438;
+    box-shadow: none;
+}
+
+.flash-message {
+    border: 1px solid #4fd8ff;
+    background-color: #121a2e;
+    padding: 10px 16px;
+    color: #4fd8ff;
 }
 
 /* ===== Focus link on the schedule page ===== */

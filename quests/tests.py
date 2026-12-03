@@ -1,3 +1,272 @@
-from django.test import TestCase
+"""Tests for the daily Report button and quest completion."""
 
-# Create your tests here.
+from datetime import timedelta
+
+from django.contrib.auth.models import User
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from .forms import QuestForm
+from .models import DaySchedule, Quest
+
+
+class ReportDailyQuestsTests(TestCase):
+    """POST /report-daily-quests/ completes flagged quests once."""
+
+    def setUp(self):
+        """Two users, so tests can prove one account cannot touch the other."""
+
+        self.user = User.objects.create_user(
+            username="tony",
+            password="test-pass-123",
+        )
+        self.other = User.objects.create_user(
+            username="other",
+            password="test-pass-123",
+        )
+        self.client.login(username="tony", password="test-pass-123")
+
+    def _make_quest(self, user=None, title="LeetCode", **kwargs):
+        """Create a quest, flagged for the daily report unless overridden."""
+
+        fields = {
+            "user": user or self.user,
+            "title": title,
+            "scheduled_date": timezone.localdate(),
+            "is_daily_report": True,
+        }
+        fields.update(kwargs)
+        return Quest.objects.create(**fields)
+
+    def _points(self, user=None):
+        """Read the saved point total, not a stale in-memory copy."""
+
+        profile_user = user or self.user
+        profile_user.profile.refresh_from_db()
+        return profile_user.profile.points
+
+    def test_post_completes_flagged_incomplete_quests(self):
+        """Three flagged quests complete, with completed_at and +10 each."""
+
+        titles = ("LeetCode", "GitHub contribution", "Stretch")
+        quests = [self._make_quest(title=title) for title in titles]
+        # An ordinary quest on the same day must be left alone.
+        plain = self._make_quest(title="Read docs", is_daily_report=False)
+        schedule = DaySchedule.objects.create(
+            user=self.user,
+            date=timezone.localdate(),
+            day_started=True,
+        )
+        before = Quest.objects.count()
+
+        response = self.client.post(
+            reverse("report_daily_quests"), follow=True
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("today_schedule"),
+            fetch_redirect_response=False,
+        )
+        self.assertContains(response, "Reported 3 daily quests.")
+
+        for quest in quests:
+            quest.refresh_from_db()
+            self.assertTrue(quest.is_completed)
+            self.assertIsNotNone(quest.completed_at)
+
+        plain.refresh_from_db()
+        self.assertFalse(plain.is_completed)
+        self.assertIsNone(plain.completed_at)
+
+        self.assertEqual(self._points(), 30)
+        # The report completes quests. It does not create any, and
+        # it does not clear the day.
+        self.assertEqual(Quest.objects.count(), before)
+        schedule.refresh_from_db()
+        self.assertFalse(schedule.is_cleared)
+
+    def test_already_complete_quests_and_points_stay_put(self):
+        """A finished quest is not toggled off and is not paid twice."""
+
+        completed_at = timezone.now() - timedelta(hours=3)
+        done = self._make_quest(
+            title="LeetCode",
+            is_completed=True,
+            completed_at=completed_at,
+        )
+        pending = self._make_quest(title="GitHub contribution")
+        # The finished quest already paid its 10 points.
+        self.user.profile.points = 10
+        self.user.profile.save(update_fields=["points"])
+
+        self.client.post(reverse("report_daily_quests"))
+
+        done.refresh_from_db()
+        pending.refresh_from_db()
+        self.assertTrue(done.is_completed)
+        self.assertEqual(done.completed_at, completed_at)
+        self.assertTrue(pending.is_completed)
+        self.assertIsNotNone(pending.completed_at)
+        # 10 already banked, plus 10 for the one quest that was open.
+        self.assertEqual(self._points(), 20)
+
+    def test_failed_quests_are_skipped(self):
+        """A failed flagged quest stays failed and awards nothing."""
+
+        failed = self._make_quest(title="Stretch", is_failed=True)
+        pending = self._make_quest(title="LeetCode")
+
+        self.client.post(reverse("report_daily_quests"))
+
+        failed.refresh_from_db()
+        pending.refresh_from_db()
+        self.assertTrue(failed.is_failed)
+        self.assertFalse(failed.is_completed)
+        self.assertIsNone(failed.completed_at)
+        self.assertTrue(pending.is_completed)
+        self.assertEqual(self._points(), 10)
+
+    def test_fewer_than_three_flagged_still_completes(self):
+        """One flagged quest is enough. Missing ones are not created."""
+
+        quest = self._make_quest(title="LeetCode")
+        before = Quest.objects.count()
+
+        response = self.client.post(
+            reverse("report_daily_quests"), follow=True
+        )
+
+        quest.refresh_from_db()
+        self.assertTrue(quest.is_completed)
+        self.assertIsNotNone(quest.completed_at)
+        self.assertEqual(self._points(), 10)
+        self.assertEqual(Quest.objects.count(), before)
+        self.assertContains(response, "Reported 1 daily quest.")
+
+    def test_only_today_and_this_user_are_touched(self):
+        """Yesterday, tomorrow, and another user's quests stay open."""
+
+        today = timezone.localdate()
+        mine = self._make_quest(title="LeetCode")
+        yesterday = self._make_quest(
+            title="Yesterday LeetCode",
+            scheduled_date=today - timedelta(days=1),
+        )
+        tomorrow = self._make_quest(
+            title="Tomorrow stretch",
+            scheduled_date=today + timedelta(days=1),
+        )
+        theirs = self._make_quest(
+            user=self.other,
+            title="Their GitHub",
+        )
+
+        self.client.post(reverse("report_daily_quests"))
+
+        mine.refresh_from_db()
+        yesterday.refresh_from_db()
+        tomorrow.refresh_from_db()
+        theirs.refresh_from_db()
+        self.assertTrue(mine.is_completed)
+        self.assertFalse(yesterday.is_completed)
+        self.assertFalse(tomorrow.is_completed)
+        self.assertFalse(theirs.is_completed)
+        self.assertEqual(self._points(), 10)
+        self.assertEqual(self._points(self.other), 0)
+
+    def test_get_is_a_noop(self):
+        """GET redirects and does not complete anything or award points."""
+
+        quest = self._make_quest()
+
+        response = self.client.get(reverse("report_daily_quests"))
+
+        self.assertRedirects(response, reverse("today_schedule"))
+        quest.refresh_from_db()
+        self.assertFalse(quest.is_completed)
+        self.assertIsNone(quest.completed_at)
+        self.assertEqual(self._points(), 0)
+
+    def test_login_required(self):
+        """Anonymous POST is redirected to login and changes nothing."""
+
+        self.client.logout()
+        quest = self._make_quest()
+
+        response = self.client.post(reverse("report_daily_quests"))
+
+        self.assertRedirects(
+            response,
+            "/accounts/login/?next=/report-daily-quests/",
+        )
+        quest.refresh_from_db()
+        self.assertFalse(quest.is_completed)
+        self.assertEqual(self._points(), 0)
+
+    def test_report_button_only_after_the_day_starts(self):
+        """The button sits in the post-start action row, on today only."""
+
+        today = timezone.localdate()
+        before = self.client.get(reverse("today_schedule"))
+        self.assertNotContains(before, "report-daily-quests")
+
+        # The page view above already created today's row.
+        schedule = DaySchedule.objects.get(user=self.user, date=today)
+        schedule.day_started = True
+        schedule.save(update_fields=["day_started"])
+        started = self.client.get(reverse("today_schedule"))
+        self.assertContains(started, 'action="/report-daily-quests/"')
+
+        yesterday = today - timedelta(days=1)
+        other_day = self.client.get(
+            reverse(
+                "today_schedule_dated",
+                args=[yesterday.year, yesterday.month, yesterday.day],
+            )
+        )
+        self.assertNotContains(other_day, "report-daily-quests")
+
+    def test_quest_form_includes_daily_report_flag(self):
+        """The add-quest form can tick the flag that the button matches."""
+
+        page = self.client.get(reverse("add_quest"))
+        self.assertContains(page, "Include in daily report")
+
+        form = QuestForm(
+            data={
+                "title": "LeetCode",
+                "goal": "",
+                "category": Quest.ESSENTIAL,
+                "scheduled_date": timezone.localdate().isoformat(),
+                "start_time": "09:30",
+                "duration_minutes": "30",
+                "notes": "",
+                "is_daily_report": "on",
+            },
+            user=self.user,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        quest = form.save(commit=False)
+        quest.user = self.user
+        quest.save()
+        self.assertTrue(quest.is_daily_report)
+
+    def test_toggle_complete_still_awards_points_once(self):
+        """The shared helper did not change the single-quest toggle."""
+
+        quest = self._make_quest(is_daily_report=False)
+        url = reverse("toggle_quest_complete", args=[quest.id])
+
+        self.client.post(url)
+        quest.refresh_from_db()
+        self.assertTrue(quest.is_completed)
+        self.assertIsNotNone(quest.completed_at)
+        self.assertEqual(self._points(), 10)
+
+        self.client.post(url)
+        quest.refresh_from_db()
+        self.assertFalse(quest.is_completed)
+        self.assertIsNone(quest.completed_at)
+        self.assertEqual(self._points(), 0)

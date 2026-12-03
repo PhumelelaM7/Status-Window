@@ -39,6 +39,7 @@ class QuestForm(forms.ModelForm):
             "title",
             "goal",
             "category",
+            "is_daily_report",
             "scheduled_date",
             "start_time",
             "duration_minutes",
