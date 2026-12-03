@@ -53,6 +53,11 @@ urlpatterns = [
     ),
     path("start-my-day/", views.start_my_day, name="start_my_day"),
     path(
+        "report-daily-quests/",
+        views.report_daily_quests,
+        name="report_daily_quests",
+    ),
+    path(
         "quest/<int:quest_id>/unlink-goal/",
         views.unlink_quest_from_goal,
         name="unlink_quest_from_goal",

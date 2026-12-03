@@ -1,17 +1,42 @@
 """Views for the quests app: the daily schedule, quest CRUD and
 actions (complete, reorder, enable/disable, reschedule, fail,
-notes), and day-level actions (clear day, start my day, day notes,
-start time) — all scoped to the logged-in user via request.user.
+notes, daily report), and day-level actions (clear day, start my
+day, day notes, start time) — all scoped to the logged-in user
+via request.user.
 """
 
 from datetime import timedelta, datetime
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from .models import Quest, DaySchedule
 from .forms import QuestForm
 from .scheduling import compute_schedule, compute_streak, compute_progress
+
+
+def mark_quest_complete(quest, user):
+    """Mark one quest complete and award its points, once.
+
+    Shared by the per-quest toggle and the daily report so both
+    paths set is_completed, stamp completed_at, and add the same
+    10 points. Returns False when the quest was already complete,
+    so a second call cannot award the points again. Does not look
+    at is_failed — the caller decides which quests are eligible.
+    """
+
+    if quest.is_completed:
+        return False
+
+    quest.is_completed = True
+    quest.completed_at = timezone.now()
+    quest.save()
+
+    # 10 points for a completion. Only reached when the quest
+    # was not already complete, so points cannot be awarded twice.
+    user.profile.adjust_points(10)
+    return True
 
 
 @login_required
@@ -192,22 +217,16 @@ def toggle_quest_complete(request, quest_id):
     if request.method == "POST":
         quest = get_object_or_404(Quest, id=quest_id, user=request.user)
 
-        quest.is_completed = not quest.is_completed
-
-        # Stamp completed_at when marking complete, clear it again
-        # if the quest is un-completed
         if quest.is_completed:
-            quest.completed_at = timezone.now()
-        else:
+            # Undoing completion clears the stamp and takes the
+            # points back. The shared helper only handles the
+            # complete direction, so the undo stays here.
+            quest.is_completed = False
             quest.completed_at = None
-
-        quest.save()
-
-        # 10 points for completing a quest. Undoing it takes them back.
-        if quest.is_completed:
-            request.user.profile.adjust_points(10)
-        else:
+            quest.save()
             request.user.profile.adjust_points(-10)
+        else:
+            mark_quest_complete(quest, request.user)
 
         # Redirect back to whichever day this quest belongs to
         return redirect(
@@ -460,6 +479,49 @@ def set_start_time(request, year, month, day):
             month=viewed_date.month,
             day=viewed_date.day,
         )
+
+    return redirect("today_schedule")
+
+
+@login_required
+def report_daily_quests(request):
+    """Mark today's flagged daily quests complete in one step.
+
+    POST only. Quests are chosen by is_daily_report rather than
+    by title, and only this user's quests for today's date are
+    considered. Already-complete quests stay complete (and keep
+    their points); failed quests are skipped. Nothing is created,
+    and the day is not cleared. GET redirects without changes.
+    """
+
+    if request.method == "POST":
+        today = timezone.localdate()
+
+        # Already-complete and failed quests are excluded here so
+        # we never flip them or award the 10 points twice.
+        quests = Quest.objects.filter(
+            user=request.user,
+            scheduled_date=today,
+            is_daily_report=True,
+            is_completed=False,
+            is_failed=False,
+        )
+
+        completed = 0
+        for quest in quests:
+            if mark_quest_complete(quest, request.user):
+                completed += 1
+
+        if completed == 1:
+            messages.success(request, "Reported 1 daily quest.")
+        elif completed > 1:
+            messages.success(
+                request, f"Reported {completed} daily quests."
+            )
+        else:
+            messages.info(
+                request, "No daily quests left to report."
+            )
 
     return redirect("today_schedule")
 

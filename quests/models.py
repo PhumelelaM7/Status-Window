@@ -70,6 +70,19 @@ class Quest(models.Model):
         default=ESSENTIAL,
     )
 
+    # The Report button completes these quests in one tap. A flag
+    # rather than a title match, because titles are free text and
+    # a typo or rename would silently skip a quest.
+    is_daily_report = models.BooleanField(
+        default=False,
+        verbose_name="Include in daily report",
+        help_text=(
+            "Tick this for the quests the Report button should "
+            "complete. Matching a flag instead of the title means "
+            "a rename still counts."
+        ),
+    )
+
     # Computed/stored start time
     start_time = models.TimeField(default=time(9, 30))
 
