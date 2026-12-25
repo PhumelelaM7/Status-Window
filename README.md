@@ -3,6 +3,8 @@
 A gamified daily quest and schedule app built with **Django**. You reflect first, commit to your day, work through quests on a computed timeline, and track progress toward longer-term goals, all inside a dark "System Window" interface.
 
 > **Status:** active development on the `django-rewrite` branch. The long-term aim is a polished multi-user product for the web, and eventually Android and iOS.
+>
+> Status Window is not hosted live yet. Other projects are listed at [MostOdd Software Solutions Projects](https://mostodd.pythonanywhere.com/projects/).
 
 ---
 
