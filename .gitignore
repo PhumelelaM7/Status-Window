@@ -6,5 +6,9 @@ kivy-ios-env/
 schedule_data.json
 .DS_Store
 db.sqlite3
-venv/
 .env
+*.sqlite3
+staticfiles/
+status_window_dump*.json
+*_dump.json
+dumps/

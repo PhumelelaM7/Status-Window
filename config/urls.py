@@ -17,9 +17,14 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 from accounts.views import signup, profile
+from config import pwa
 
 # Each app gets its own urlpatterns list, kept seperated from the
 urlpatterns = [
+    # PWA: the service worker must live at the site root to control every page
+    path('sw.js', pwa.service_worker, name='pwa_service_worker'),
+    path('manifest.webmanifest', pwa.manifest, name='pwa_manifest'),
+    path('offline/', pwa.offline, name='pwa_offline'),
     path('admin/', admin.site.urls),
     path('', include('quests.urls')),
     path('', include('goals.urls')),

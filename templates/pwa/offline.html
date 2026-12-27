@@ -1,0 +1,17 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Offline - Status Window</title>
+    <meta name="robots" content="noindex">
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+    <div class="app-shell">
+        <h1>You are offline</h1>
+        <p>Status Window needs a connection to load your quests. Your data is safe on the server.</p>
+        <p><button type="button" onclick="window.location.reload()">Try again</button></p>
+    </div>
+</body>
+</html>
