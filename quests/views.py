@@ -16,6 +16,16 @@ from .forms import QuestForm
 from .scheduling import compute_schedule, compute_streak, compute_progress
 
 
+# Practical first-day pack for brand-new accounts. All three are
+# Essential and flagged for the Report button so that control works
+# as soon as the user lands on the live schedule.
+STARTER_QUESTS = (
+    {"title": "Plan today's top priority", "duration_minutes": 15},
+    {"title": "Deep work block", "duration_minutes": 60},
+    {"title": "End-of-day review", "duration_minutes": 15},
+)
+
+
 def mark_quest_complete(quest, user):
     """Mark one quest complete and award its points, once.
 
@@ -94,6 +104,17 @@ def today_schedule(request, year=None, month=None, day=None):
     # Compute today's progress from this user's quests only
     progress = compute_progress(quests)
 
+    # First-run vs returning-user UI: overall quest count decides
+    # whether today shows the welcome card or the Start My Day gate.
+    # Day-level count drives progressive disclosure of empty chrome.
+    has_any_quests = Quest.objects.filter(user=request.user).exists()
+    total_quests_today = quests.count()
+    show_first_run_welcome = (
+        is_today_view
+        and not has_any_quests
+        and not day_schedule.day_started
+    )
+
     # Build the set of cleared dates, scoped to this user only —
     # someone else's streak shouldn't affect yours
     cleared_dates = set(
@@ -122,6 +143,13 @@ def today_schedule(request, year=None, month=None, day=None):
         "previous_date": previous_date,
         "next_date": next_date,
         "is_today": is_today_view,
+        "has_any_quests": has_any_quests,
+        "total_quests_today": total_quests_today,
+        "show_first_run_welcome": show_first_run_welcome,
+        # First-run form defaults to the real clock time so a new
+        # quest is not already overdue when the account is created
+        # later in the day.
+        "welcome_start_time": timezone.localtime().strftime("%H:%M"),
     }
 
     return render(request, "quests/today.html", context)
@@ -526,13 +554,125 @@ def report_daily_quests(request):
     return redirect("today_schedule")
 
 
+def _mark_today_started(user, start_time=None):
+    """Mark today's DaySchedule as started for this user.
+
+    Used by the first-run welcome actions so a brand-new account
+    lands on the live schedule instead of the Start My Day gate.
+    start_time is optional: the quick-start form and starter pack
+    both supply one so the live schedule begins at a real time.
+    """
+
+    today = timezone.localdate()
+    day_schedule, _ = DaySchedule.objects.get_or_create(
+        date=today, user=user
+    )
+    if start_time is not None:
+        day_schedule.start_time = start_time
+    day_schedule.day_started = True
+    day_schedule.save()
+    return day_schedule
+
+
+@login_required
+def quick_start_first_quest(request):
+    """Create a brand-new user's first Essential quest and start today.
+
+    POST only. Sets the day's start time, creates one Essential
+    quest for today, and marks day_started so the next page is the
+    live schedule. GET redirects without changing anything.
+    """
+
+    if request.method != "POST":
+        return redirect("today_schedule")
+
+    title = (request.POST.get("title") or "").strip()
+    start_time_str = request.POST.get("start_time") or ""
+    duration_str = request.POST.get("duration_minutes") or "30"
+
+    if not title:
+        messages.error(request, "Give your first quest a title.")
+        return redirect("today_schedule")
+
+    try:
+        start_time = datetime.strptime(start_time_str, "%H:%M").time()
+    except ValueError:
+        messages.error(request, "Pick a valid start time.")
+        return redirect("today_schedule")
+
+    try:
+        duration_minutes = int(duration_str)
+    except (TypeError, ValueError):
+        duration_minutes = 0
+
+    if duration_minutes < 1:
+        messages.error(request, "Duration must be at least 1 minute.")
+        return redirect("today_schedule")
+
+    today = timezone.localdate()
+    _mark_today_started(request.user, start_time=start_time)
+
+    Quest.objects.create(
+        user=request.user,
+        title=title,
+        category=Quest.ESSENTIAL,
+        scheduled_date=today,
+        duration_minutes=duration_minutes,
+        start_time=start_time,
+        order=0,
+        is_daily_report=True,
+    )
+
+    return redirect("today_schedule")
+
+
+@login_required
+def load_starter_quests(request):
+    """Create three Essential starter quests for today and start the day.
+
+    POST only. GET redirects without creating quests or starting
+    the day. If this user already has any quests, the pack is not
+    loaded again.
+    """
+
+    if request.method != "POST":
+        return redirect("today_schedule")
+
+    # Returning users already have a board; do not dump starters
+    # on top of their existing quests.
+    if Quest.objects.filter(user=request.user).exists():
+        return redirect("today_schedule")
+
+    today = timezone.localdate()
+    # Match Start My Day: capture the real current time so the
+    # starter quests are not already overdue later in the day.
+    _mark_today_started(
+        request.user,
+        start_time=timezone.localtime().time(),
+    )
+
+    for index, starter in enumerate(STARTER_QUESTS):
+        Quest.objects.create(
+            user=request.user,
+            title=starter["title"],
+            category=Quest.ESSENTIAL,
+            scheduled_date=today,
+            duration_minutes=starter["duration_minutes"],
+            order=index,
+            is_daily_report=True,
+        )
+
+    return redirect("today_schedule")
+
+
 @login_required
 def start_my_day(request):
     """Commit to starting today, capturing the real current time.
 
     This only ever applies to the actual current day. Once set,
-    day_started and start_time are treated as locked; this view is
-    the only place that ever sets them. Scoped to request.user.
+    day_started and start_time are treated as locked for returning
+    users. First-run welcome actions also start the day, so a new
+    account can skip this gate. Scoped to request.user.
     """
 
     if request.method == "POST":

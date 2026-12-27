@@ -466,6 +466,59 @@ button:hover {
     resize: vertical;
 }
 
+/* ===== First-run System welcome card ===== */
+
+.system-welcome {
+    background-color: #121a2e;
+    border: 1px solid #4fd8ff;
+    box-shadow: 0 0 14px rgba(79, 216, 255, 0.28);
+    clip-path: polygon(
+        14px 0, 100% 0, 100% calc(100% - 14px),
+        calc(100% - 14px) 100%, 0 100%, 0 14px
+    );
+    padding: 20px;
+    margin: 20px 0;
+}
+
+.system-welcome-kicker {
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 800;
+    color: #4fd8ff;
+    letter-spacing: 2px;
+    text-shadow: 0 0 8px rgba(79, 216, 255, 0.6);
+    margin: 0 0 12px;
+}
+
+.system-welcome p {
+    color: #8ea3bd;
+    margin: 0 0 10px;
+}
+
+.quick-start-form label {
+    margin-top: 12px;
+}
+
+.quick-start-form .start-day-btn {
+    margin-top: 16px;
+    width: 100%;
+}
+
+.starter-pack-form {
+    margin-top: 14px;
+}
+
+.starter-pack-btn {
+    width: 100%;
+    background-color: #121a2e;
+    color: #4fd8ff;
+    border: 1px solid #4fd8ff;
+}
+
+.starter-pack-btn:hover {
+    background-color: #1a2438;
+    box-shadow: 0 0 12px rgba(79, 216, 255, 0.4);
+}
+
 /* ===== Start-day gate ===== */
 
 .start-day-gate {

@@ -270,3 +270,130 @@ class ReportDailyQuestsTests(TestCase):
         self.assertFalse(quest.is_completed)
         self.assertIsNone(quest.completed_at)
         self.assertEqual(self._points(), 0)
+
+
+class FirstRunWelcomeTests(TestCase):
+    """Brand-new accounts get a welcome card instead of empty clutter."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="newbie",
+            password="test-pass-123",
+        )
+        self.client.login(username="newbie", password="test-pass-123")
+
+    def test_new_user_sees_welcome_card_instead_of_empty_clutter(self):
+        """Zero-quest users land on the System welcome card, not the gate."""
+
+        response = self.client.get(reverse("today_schedule"))
+
+        self.assertContains(response, "[ SYSTEM WELCOME ]")
+        self.assertContains(response, "Load 3 starter quests")
+        self.assertNotContains(response, "Start My Day")
+        self.assertNotContains(response, "0 / 0 min")
+        self.assertNotContains(response, "No flexible quests today.")
+        self.assertNotContains(response, "No optional quests today.")
+        self.assertNotContains(response, "Clear day")
+        self.assertNotContains(response, "report-daily-quests")
+        # Empty day notes stay collapsed so they do not crowd the phone.
+        self.assertNotContains(response, '<details class="day-notes" open>')
+
+    def test_returning_user_still_sees_start_my_day_gate(self):
+        """Users who already have quests keep the existing start gate."""
+
+        Quest.objects.create(
+            user=self.user,
+            title="LeetCode",
+            scheduled_date=timezone.localdate(),
+        )
+
+        response = self.client.get(reverse("today_schedule"))
+
+        self.assertContains(response, "Start My Day")
+        self.assertNotContains(response, "[ SYSTEM WELCOME ]")
+
+    def test_quick_start_creates_quest_starts_day_and_redirects(self):
+        """The first-quest form sets start time, starts today, and saves."""
+
+        response = self.client.post(
+            reverse("quick_start_first_quest"),
+            {
+                "title": "Plan today's top priority",
+                "start_time": "08:15",
+                "duration_minutes": "20",
+            },
+        )
+
+        self.assertRedirects(response, reverse("today_schedule"))
+
+        quest = Quest.objects.get(user=self.user)
+        self.assertEqual(quest.title, "Plan today's top priority")
+        self.assertEqual(quest.category, Quest.ESSENTIAL)
+        self.assertEqual(quest.scheduled_date, timezone.localdate())
+        self.assertEqual(quest.duration_minutes, 20)
+
+        schedule = DaySchedule.objects.get(
+            user=self.user, date=timezone.localdate()
+        )
+        self.assertTrue(schedule.day_started)
+        self.assertEqual(schedule.start_time.hour, 8)
+        self.assertEqual(schedule.start_time.minute, 15)
+
+        live = self.client.get(reverse("today_schedule"))
+        # Django escapes the apostrophe in the rendered title.
+        self.assertContains(live, "top priority")
+        self.assertNotContains(live, "[ SYSTEM WELCOME ]")
+
+    def test_starter_pack_post_creates_three_quests_and_starts_day(self):
+        """One tap loads three Essential starters and opens the live day."""
+
+        response = self.client.post(reverse("load_starter_quests"))
+
+        self.assertRedirects(response, reverse("today_schedule"))
+
+        quests = list(
+            Quest.objects.filter(
+                user=self.user, scheduled_date=timezone.localdate()
+            ).order_by("order")
+        )
+        self.assertEqual(len(quests), 3)
+        self.assertEqual(
+            [quest.title for quest in quests],
+            [
+                "Plan today's top priority",
+                "Deep work block",
+                "End-of-day review",
+            ],
+        )
+        self.assertEqual(
+            [quest.duration_minutes for quest in quests],
+            [15, 60, 15],
+        )
+        for quest in quests:
+            self.assertEqual(quest.category, Quest.ESSENTIAL)
+            self.assertTrue(quest.is_daily_report)
+
+        schedule = DaySchedule.objects.get(
+            user=self.user, date=timezone.localdate()
+        )
+        self.assertTrue(schedule.day_started)
+
+        live = self.client.get(reverse("today_schedule"))
+        self.assertContains(live, "Deep work block")
+        self.assertContains(live, 'action="/report-daily-quests/"')
+        self.assertContains(live, "Clear day")
+
+    def test_starter_pack_get_is_a_noop(self):
+        """GET redirects and does not create quests or start the day."""
+
+        response = self.client.get(reverse("load_starter_quests"))
+
+        self.assertRedirects(response, reverse("today_schedule"))
+        self.assertEqual(Quest.objects.filter(user=self.user).count(), 0)
+        self.assertFalse(
+            DaySchedule.objects.filter(
+                user=self.user,
+                date=timezone.localdate(),
+                day_started=True,
+            ).exists()
+        )

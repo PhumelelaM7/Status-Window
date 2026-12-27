@@ -34,9 +34,9 @@
         {% endfor %}
     {% endif %}
 
-    <!-- General notes for the whole day — always visible, even -->
-    <!-- before the day has been started (this is the reflection step) -->
-    <details class="day-notes" open>
+    <!-- Day notes stay available, but start collapsed when empty so -->
+    <!-- they do not crowd the top of a phone screen. -->
+    <details class="day-notes"{% if day_schedule.notes %} open{% endif %}>
         <summary>› day notes</summary>
         <form method="post"
               action="{% url 'update_day_notes' today.year today.month today.day %}">
@@ -48,9 +48,55 @@
         </form>
     </details>
 
-    {% if is_today and not day_schedule.day_started %}
+    {% if show_first_run_welcome %}
 
-        <!-- Pre-start gate -->
+        <!-- Brand-new account: one card to start the day and add work -->
+        <div class="system-welcome">
+            <p class="system-welcome-kicker">[ SYSTEM WELCOME ]</p>
+            <p>Quests are timed tasks for today. Clear them to earn points.</p>
+            <p>Set when your day starts, then add your first Essential quest — or load three starters.</p>
+
+            <form method="post" action="{% url 'quick_start_first_quest' %}" class="quick-start-form">
+                {% csrf_token %}
+                <label for="quick-start-time">Day start time</label>
+                <input id="quick-start-time"
+                       type="time"
+                       name="start_time"
+                       value="{{ welcome_start_time }}"
+                       required>
+
+                <label for="quick-start-title">First Essential quest</label>
+                <input id="quick-start-title"
+                       type="text"
+                       name="title"
+                       maxlength="200"
+                       placeholder="e.g. Plan today's top priority"
+                       required>
+
+                <label for="quick-start-duration">Duration (minutes)</label>
+                <input id="quick-start-duration"
+                       type="number"
+                       name="duration_minutes"
+                       min="1"
+                       value="30"
+                       required>
+
+                <button type="submit" class="start-day-btn">
+                    ▶ Start with this quest
+                </button>
+            </form>
+
+            <form method="post" action="{% url 'load_starter_quests' %}" class="starter-pack-form">
+                {% csrf_token %}
+                <button type="submit" class="starter-pack-btn">
+                    Load 3 starter quests
+                </button>
+            </form>
+        </div>
+
+    {% elif is_today and not day_schedule.day_started %}
+
+        <!-- Pre-start gate for returning users who already have quests -->
         <div class="start-day-gate">
             <p>You haven't started today yet. Reflect above, then commit when ready.</p>
             <form method="post" action="{% url 'start_my_day' %}">
@@ -74,8 +120,9 @@
                 View all goals
             </a>
             {% if is_today %}
-                <!-- Only today's view: the report always targets -->
-                <!-- the real current day, not the day being browsed -->
+                <!-- Existing tests expect Report after the day starts, -->
+                <!-- even before any quest is flagged. Keep it visible -->
+                <!-- once today is underway. -->
                 <form method="post" action="{% url 'report_daily_quests' %}">
                     {% csrf_token %}
                     <button type="submit"
@@ -89,17 +136,19 @@
 
         <p><strong>Start time:</strong> {{ day_schedule.start_time }}</p>
 
-        <!-- Progress bar: scheduled vs completed minutes, across -->
-        <!-- all categories combined -->
-        <div class="progress-wrap">
-            <div class="progress-label">
-                <span>{{ progress.completed_minutes }} / {{ progress.total_minutes }} min</span>
-                <span>{{ progress.percent }}%</span>
+        {% if total_quests_today %}
+            <!-- Progress bar: scheduled vs completed minutes, across -->
+            <!-- all categories combined -->
+            <div class="progress-wrap">
+                <div class="progress-label">
+                    <span>{{ progress.completed_minutes }} / {{ progress.total_minutes }} min</span>
+                    <span>{{ progress.percent }}%</span>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill" style="width: {{ progress.percent }}%;"></div>
+                </div>
             </div>
-            <div class="progress-track">
-                <div class="progress-fill" style="width: {{ progress.percent }}%;"></div>
-            </div>
-        </div>
+        {% endif %}
 
         <!-- Water ring: three independent schedules, one per -->
         <!-- category, each starting from the same day start time -->
@@ -115,40 +164,46 @@
             <p class="category-empty">No essential quests today.</p>
         {% endif %}
 
-        <h2 class="category-heading flexible">Flexible</h2>
-        {% if flexible_rows %}
-            <div class="timeline">
-                {% for row in flexible_rows %}
-                    {% include "quests/_quest_row.html" %}
-                {% endfor %}
-            </div>
-        {% else %}
-            <p class="category-empty">No flexible quests today.</p>
-        {% endif %}
-
-        <h2 class="category-heading optional">Optional</h2>
-        {% if optional_rows %}
-            <div class="timeline">
-                {% for row in optional_rows %}
-                    {% include "quests/_quest_row.html" %}
-                {% endfor %}
-            </div>
-        {% else %}
-            <p class="category-empty">No optional quests today.</p>
-        {% endif %}
-
-        <!-- Clear day button + hint -->
-        <form method="post" action="{% url 'clear_day' %}">
-            {% csrf_token %}
-            {% if day_schedule.is_cleared %}
-                <button type="submit">✓ Day cleared (click to undo)</button>
+        {% if flexible_rows or total_quests_today %}
+            <h2 class="category-heading flexible">Flexible</h2>
+            {% if flexible_rows %}
+                <div class="timeline">
+                    {% for row in flexible_rows %}
+                        {% include "quests/_quest_row.html" %}
+                    {% endfor %}
+                </div>
             {% else %}
-                <button type="submit">⚔ Clear day</button>
-                <p class="clear-day-hint">
-                    Complete every enabled quest to clear the day.
-                </p>
+                <p class="category-empty">No flexible quests today.</p>
             {% endif %}
-        </form>
+        {% endif %}
+
+        {% if optional_rows or total_quests_today %}
+            <h2 class="category-heading optional">Optional</h2>
+            {% if optional_rows %}
+                <div class="timeline">
+                    {% for row in optional_rows %}
+                        {% include "quests/_quest_row.html" %}
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="category-empty">No optional quests today.</p>
+            {% endif %}
+        {% endif %}
+
+        {% if total_quests_today %}
+            <!-- Clear day button + hint -->
+            <form method="post" action="{% url 'clear_day' %}">
+                {% csrf_token %}
+                {% if day_schedule.is_cleared %}
+                    <button type="submit">✓ Day cleared (click to undo)</button>
+                {% else %}
+                    <button type="submit">⚔ Clear day</button>
+                    <p class="clear-day-hint">
+                        Complete every enabled quest to clear the day.
+                    </p>
+                {% endif %}
+            </form>
+        {% endif %}
 
     {% endif %}
 
