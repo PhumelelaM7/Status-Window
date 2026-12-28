@@ -46,6 +46,9 @@ def mark_quest_complete(quest, user):
     # 10 points for a completion. Only reached when the quest
     # was not already complete, so points cannot be awarded twice.
     user.profile.adjust_points(10)
+    # Matching XP keeps Status rank/level in step with ordinary clears.
+    from sensei.services import QUEST_COMPLETE_XP, award_progress
+    award_progress(user, xp=QUEST_COMPLETE_XP)
     return True
 
 
@@ -271,6 +274,8 @@ def toggle_quest_complete(request, quest_id):
             quest.completed_at = None
             quest.save()
             request.user.profile.adjust_points(-10)
+            from sensei.services import QUEST_COMPLETE_XP, award_progress
+            award_progress(request.user, xp=-QUEST_COMPLETE_XP)
         else:
             mark_quest_complete(quest, request.user)
 
@@ -742,5 +747,13 @@ def focus_quest(request, quest_id):
     """
 
     quest = get_object_or_404(Quest, id=quest_id, user=request.user)
+
+    from sensei.services import focus_perks_locked
+    if focus_perks_locked(request.user):
+        messages.error(
+            request,
+            "[ PENALTY ZONE ] Focus perks are locked until the Recovery Quest is complete.",
+        )
+        return redirect("sensei_hud")
 
     return render(request, "quests/focus.html", {"quest": quest})

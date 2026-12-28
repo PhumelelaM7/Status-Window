@@ -74,6 +74,7 @@ INSTALLED_APPS = [
     'goals',
     'quests',
     'accounts',
+    'sensei',
 ]
 
 MIDDLEWARE = [
@@ -99,6 +100,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'sensei.context_processors.penalty_zone',
             ],
         },
     },
@@ -218,6 +220,15 @@ MAILERS = {
         ),
     },
 }
+
+# Groq Free (Mitoshi Sensei). Empty GROQ_API_KEY keeps the
+# deterministic offline fallback; never commit a real key.
+GROQ_API_KEY = os.getenv('GROQ_API_KEY', '')
+GROQ_MODEL = os.getenv('GROQ_MODEL', 'llama-3.3-70b-versatile')
+try:
+    SENSEI_DAILY_TURN_LIMIT = int(os.getenv('SENSEI_DAILY_TURN_LIMIT', '15'))
+except ValueError:
+    SENSEI_DAILY_TURN_LIMIT = 15
 
 # Where Django sends users after a successful login, since we
 # don't use the default /accounts/profile/ destination

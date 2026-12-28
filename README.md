@@ -74,6 +74,7 @@ Design guardrails: a streak is a measurement, not the objective. A missed quest 
 status-window-python/
 ├── manage.py
 ├── config/                  # Django project settings and root URLs
+├── sensei/                  # Mitoshi Sensei: Groq client, judgments, Penalty Zone
 ├── accounts/                # Profile model, signup, backfill command
 │   └── management/commands/backfill_profiles.py
 ├── goals/                   # Goal model, views, deadline countdown logic
@@ -102,7 +103,10 @@ Business logic that does not need Django lives in plain functions (`scheduling.p
 | `Goal` | `user`, `title`, `why_it_matters`, `success_definition`, `term` (short/long), `end_date`, `is_active`, `is_completed` |
 | `Quest` | `user`, `title`, `goal` (optional), `category`, `scheduled_date`, `order`, `duration_minutes`, `start_time`, `anchor_time`, `is_enabled`, `is_completed`, `completed_at`, `is_failed`, `notes` |
 | `DaySchedule` | `user`, `date` (unique per user), `start_time`, `day_started`, `is_cleared`, `notes` |
-| `Profile` | `user` (one-to-one), `display_name`, `points` |
+| `Profile` | `user` (one-to-one), `display_name`, `points`, `xp`, `level`, `rank` (E–S) |
+| `SenseiMessage` | `user`, `role`, `content`, `created_at` |
+| `GoalJudgment` | `user`, optional `quest`/`goal`, `reflection_text`, `verdict`, `confidence`, `points_delta`, `reason` |
+| `RestrictionState` | `user`, `is_active`, `penalty_tier`, `locked_features`, `recovery_quest_title`, `expires_at` |
 
 ---
 
@@ -155,6 +159,8 @@ Open `http://127.0.0.1:8000/`. Sign up at `/accounts/signup/` or log in at `/acc
 | `/quest/<id>/reschedule/` | Reschedule date and time |
 | `/goals/`, `/goals/add/`, `/goals/<id>/` | Goal list, create, detail |
 | `/accounts/login/`, `/accounts/signup/` | Authentication |
+| `/sensei/` | Mitoshi Sensei HUD, chat, judgment, Penalty Zone |
+| `/sensei/status/` | JSON hunter status and restriction snapshot |
 
 Quest actions (complete, move, enable, notes, mark failed, unlink) are POST-only endpoints under `/quest/<id>/...`.
 

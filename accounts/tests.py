@@ -101,11 +101,13 @@ class ProfileStatusTests(TestCase):
         self.assertContains(response, "Workout routine")
         self.assertContains(response, "LONG")
         self.assertNotContains(response, "Frontline prep")
-        # The app tracks points and streaks only — no invented ranks.
-        self.assertNotContains(response, "Level")
-        self.assertNotContains(response, "Rank")
-        self.assertNotContains(response, "LEVEL")
-        self.assertNotContains(response, "RANK")
+        # Status now shows the real hunter ladder stored on Profile.
+        self.assertContains(response, "RANK")
+        self.assertContains(response, "LEVEL")
+        self.assertContains(response, "XP")
+        self.assertEqual(response.context["profile"].rank, "E")
+        self.assertEqual(response.context["profile"].level, 1)
+        self.assertEqual(response.context["profile"].xp, 0)
 
     def test_save_display_name_updates_profile_only(self):
         response = self.client.post(

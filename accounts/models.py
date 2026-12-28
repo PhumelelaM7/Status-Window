@@ -4,6 +4,60 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 
 
+# Solo Leveling rank ladder. Rank is derived from level, never typed in
+# by the user or by Mitoshi. Thresholds stay in one place so Status,
+# judgments, and tests all agree.
+RANK_E = "E"
+RANK_D = "D"
+RANK_C = "C"
+RANK_B = "B"
+RANK_A = "A"
+RANK_S = "S"
+RANK_CHOICES = [
+    (RANK_E, "E"),
+    (RANK_D, "D"),
+    (RANK_C, "C"),
+    (RANK_B, "B"),
+    (RANK_A, "A"),
+    (RANK_S, "S"),
+]
+
+# XP needed to leave the current level. Level 1 starts at 0 XP.
+XP_PER_LEVEL = 100
+
+# Minimum level required for each rank. Rank E is the default floor.
+RANK_LEVEL_FLOORS = (
+    (50, RANK_S),
+    (30, RANK_A),
+    (20, RANK_B),
+    (10, RANK_C),
+    (5, RANK_D),
+    (1, RANK_E),
+)
+
+
+def level_for_xp(xp):
+    """Return the level that matches a lifetime XP total.
+
+    Level 1 covers 0–99 XP, level 2 covers 100–199, and so on.
+    Negative XP is treated as zero so a bad write cannot drop
+    someone below the starting level.
+    """
+
+    safe_xp = max(0, int(xp or 0))
+    return 1 + (safe_xp // XP_PER_LEVEL)
+
+
+def rank_for_level(level):
+    """Map a level onto the E–S rank ladder."""
+
+    safe_level = max(1, int(level or 1))
+    for floor, rank in RANK_LEVEL_FLOORS:
+        if safe_level >= floor:
+            return rank
+    return RANK_E
+
+
 class Profile(models.Model):
     """
     Extra information attached to a Django User account.
@@ -27,6 +81,21 @@ class Profile(models.Model):
     # this model exists.
     points = models.IntegerField(default=0)
 
+    # Lifetime experience. Level and rank are derived from this
+    # total so the Status screen never shows invented numbers.
+    xp = models.PositiveIntegerField(default=0)
+
+    # Current hunter level, starting at 1. Recalculated from XP
+    # whenever progression is allowed to move.
+    level = models.PositiveIntegerField(default=1)
+
+    # Hunter rank on the Solo Leveling E–S ladder. Frozen while a
+    # Penalty Zone restriction locks rank_progress.
+    rank = models.CharField(
+        max_length=1,
+        choices=RANK_CHOICES,
+        default=RANK_E,
+    )
 
     def adjust_points(self, delta):
         """Add or subtract points, and never let the total go below zero.
@@ -39,6 +108,27 @@ class Profile(models.Model):
         self.points = max(0, self.points + delta)
         self.save(update_fields=["points"])
 
+    def sync_level_and_rank(self):
+        """Rewrite level and rank from the current XP total."""
+
+        self.level = level_for_xp(self.xp)
+        self.rank = rank_for_level(self.level)
+
+    def award_xp(self, amount, frozen=False):
+        """Add (or subtract) XP and refresh level/rank unless frozen.
+
+        frozen=True is how an active Penalty Zone lock on
+        rank_progress stops the ladder from moving. XP never
+        drops below zero.
+        """
+
+        if frozen or not amount:
+            return False
+
+        self.xp = max(0, int(self.xp) + int(amount))
+        self.sync_level_and_rank()
+        self.save(update_fields=["xp", "level", "rank"])
+        return True
 
     def __str__(self):
         # Shown in the admin panel - falls back to the username if
@@ -59,5 +149,3 @@ def create_or_update_profile(sender, instance, created, **kwargs):
 
     if created:
         Profile.objects.create(user=instance)
-
-

@@ -1233,7 +1233,7 @@ button.action-btn-report {
 .bottom-nav-inner {
     width: min(100%, var(--shell));
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
 }
 
 .bottom-nav a {
@@ -1324,6 +1324,156 @@ button.action-btn-report {
     button.action-btn {
         font-size: 0.64rem;
     }
+}
+
+/* ===== Penalty Zone banner + Sensei HUD ===== */
+
+.penalty-banner {
+    display: block;
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--danger);
+    color: #ffd0d8;
+    background: rgba(255, 77, 109, 0.12);
+    box-shadow: 0 0 16px rgba(255, 77, 109, 0.28);
+    font-family: var(--font-display);
+    font-size: 0.62rem;
+    letter-spacing: 0.12em;
+    text-align: center;
+}
+
+.penalty-banner:hover {
+    color: #fff;
+}
+
+.penalty-panel {
+    border-color: rgba(255, 77, 109, 0.55);
+    box-shadow:
+        0 0 18px rgba(255, 77, 109, 0.22),
+        inset 0 0 24px rgba(255, 77, 109, 0.05);
+}
+
+.penalty-panel::before,
+.penalty-panel::after,
+.penalty-panel .hud-corners::before,
+.penalty-panel .hud-corners::after {
+    border-color: var(--danger);
+    box-shadow: none;
+}
+
+.penalty-title,
+.penalty-tier {
+    color: var(--danger);
+    text-shadow: 0 0 10px rgba(255, 77, 109, 0.55);
+}
+
+.penalty-rule {
+    background: linear-gradient(90deg, transparent, var(--danger), transparent);
+}
+
+.penalty-reason,
+.penalty-locks,
+.penalty-expiry,
+.sensei-help,
+.sensei-turns,
+.sensei-rankline,
+.sensei-last-verdict {
+    color: var(--muted);
+    font-size: 0.92rem;
+}
+
+.recovery-box {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 77, 109, 0.35);
+}
+
+.recovery-title {
+    font-family: var(--font-display);
+    color: #ffd0d8;
+    letter-spacing: 0.08em;
+    font-size: 0.78rem;
+}
+
+.penalty-btn {
+    background: var(--danger);
+    color: #1a0508;
+    margin-top: 10px;
+}
+
+.sensei-hero-row {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+}
+
+.sensei-portrait {
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.sensei-thread {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 280px;
+    overflow-y: auto;
+    margin-bottom: 12px;
+}
+
+.sensei-bubble {
+    border: 1px solid var(--cyan-dim);
+    padding: 8px 10px;
+    background: rgba(7, 14, 28, 0.8);
+}
+
+.sensei-bubble.user {
+    border-color: rgba(240, 180, 41, 0.45);
+}
+
+.sensei-bubble.assistant {
+    border-color: var(--cyan-dim);
+}
+
+.sensei-role {
+    margin: 0 0 4px;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    color: var(--cyan);
+}
+
+.sensei-chat-form,
+.sensei-judge-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.rank-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+    text-align: center;
+}
+
+.rank-value {
+    margin: 4px 0 0;
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    color: var(--cyan);
+    text-shadow: 0 0 10px var(--cyan-glow);
+}
+
+.awakening-sensei-link {
+    margin: 12px 0 0;
+}
+
+.awakening-sensei-link a {
+    font-family: var(--font-display);
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
 }
 
 @media (max-width: 380px) {
