@@ -8,28 +8,66 @@
     <title>{% block title %}Status Window{% endblock %}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Rajdhani:wght@400;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Rajdhani:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
-<body>
+<body class="{% block body_class %}app-body{% endblock %}">
     <div class="app-shell">
 
-        <!-- Account bar: shows login/logout depending on auth state -->
-        <div class="account-bar">
-            {% if user.is_authenticated %}
-                <a href="{% url 'profile' %}">{{ user.username }}</a>
+        <!-- Account bar: username + logout on signed-in app screens -->
+        {% if user.is_authenticated %}
+            {% block account_bar %}
+            <div class="account-bar">
+                <a class="account-user" href="{% url 'profile' %}">
+                    <span class="account-diamond" aria-hidden="true"></span>
+                    {{ user.profile.display_name|default:user.username }}
+                </a>
                 <form method="post" action="{% url 'logout' %}" class="logout-form">
                     {% csrf_token %}
                     <button type="submit" class="account-link-btn">Log out</button>
                 </form>
-            {% else %}
-                <a href="{% url 'login' %}">Log in</a>
-            {% endif %}
-        </div>
-        
+            </div>
+            {% endblock %}
+        {% endif %}
+
         {% block content %}
         {% endblock %}
     </div>
+
+    {% if user.is_authenticated %}
+        {% block bottom_nav %}
+        {% with url_name=request.resolver_match.url_name %}
+        <nav class="bottom-nav" aria-label="Primary">
+            <div class="bottom-nav-inner">
+                <a href="{% url 'today_schedule' %}"
+                   class="{% if url_name == 'today_schedule' or url_name == 'today_schedule_dated' or url_name == 'add_quest' %}active{% endif %}">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                        <rect x="4" y="5" width="16" height="15" rx="1.5"></rect>
+                        <path d="M8 3v4M16 3v4M4 10h16"></path>
+                    </svg>
+                    TODAY
+                </a>
+                <a href="{% url 'goal_list' %}"
+                   class="{% if url_name == 'goal_list' or url_name == 'add_goal' or url_name == 'goal_detail' %}active{% endif %}">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                        <circle cx="12" cy="12" r="8"></circle>
+                        <circle cx="12" cy="12" r="3"></circle>
+                    </svg>
+                    GOALS
+                </a>
+                <a href="{% url 'profile' %}"
+                   class="{% if url_name == 'profile' %}active{% endif %}">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                        <circle cx="12" cy="8" r="3.2"></circle>
+                        <path d="M5 19c1.6-3.2 4-4.8 7-4.8S17.4 15.8 19 19"></path>
+                    </svg>
+                    STATUS
+                </a>
+            </div>
+        </nav>
+        {% endwith %}
+        {% endblock %}
+    {% endif %}
 
     <!-- Overdue quest modal: hidden by default, shown via JavaScript -->
     <div id="overdue-modal" class="modal-overlay hidden">

@@ -53,6 +53,16 @@ urlpatterns = [
     ),
     path("start-my-day/", views.start_my_day, name="start_my_day"),
     path(
+        "quick-start/",
+        views.quick_start_first_quest,
+        name="quick_start_first_quest",
+    ),
+    path(
+        "load-starter-quests/",
+        views.load_starter_quests,
+        name="load_starter_quests",
+    ),
+    path(
         "report-daily-quests/",
         views.report_daily_quests,
         name="report_daily_quests",

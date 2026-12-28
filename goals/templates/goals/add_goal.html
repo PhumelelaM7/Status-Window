@@ -3,17 +3,16 @@
 {% block title %}Add Goal — Status Window{% endblock %}
 
 {% block content %}
+    <div class="hud-frame">
+        <span class="hud-corners" aria-hidden="true"></span>
+        <p class="hud-title">[ ADD GOAL ]</p>
+        <div class="auth-rule"></div>
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit" class="btn-block">Save Goal</button>
+        </form>
+    </div>
 
-    <h1>Add a New Goal</h1>
-
-    <!-- ModelForm-generated fields for title, why it matters, -->
-    <!-- success definition, and term (short/long) -->
-    <form method="post">
-        {% csrf_token %}
-        {{ form.as_p }}
-        <button type="submit">Save Goal</button>
-    </form>
-
-    <p><a href="{% url 'goal_list' %}">Back to all goals</a></p>
-
+    <p><a class="page-back" href="{% url 'goal_list' %}">← Back to all goals</a></p>
 {% endblock %}

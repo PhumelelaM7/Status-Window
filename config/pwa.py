@@ -22,6 +22,7 @@ BACKGROUND_COLOR = '#0a0e1a'
 # Static files the service worker stores at install time (the app shell).
 SHELL_STATIC = [
     'css/style.css',
+    'css/focus.css',
     'icons/icon-192.png',
     'icons/icon-512.png',
     'icons/apple-touch-icon.png',

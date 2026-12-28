@@ -35,3 +35,8 @@ class DisplayNameForm(forms.ModelForm):
         model = Profile
         fields = ["display_name"]
         labels = {"display_name": "Display name"}
+        widgets = {
+            "display_name": forms.TextInput(
+                attrs={"placeholder": "Display name"}
+            ),
+        }

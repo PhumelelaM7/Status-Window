@@ -1,9 +1,8 @@
 // Countdown timer for the Fire-ring focus mode page. Supports
-// pause/resume, and shows a "time's up" prompt when it reaches
-// zero instead of auto-completing the quest.
+// pause/resume, updates the glowing countdown ring, and shows a
+// "time's up" prompt when it reaches zero instead of auto-completing.
 
 document.addEventListener("DOMContentLoaded", function () {
-    // Elements we need to read from or update on the page
     const timerDisplay = document.getElementById("focus-timer");
     const pauseBtn = document.getElementById("focus-pause-btn");
     const completeBtn = document.getElementById("focus-complete-btn");
@@ -13,81 +12,87 @@ document.addEventListener("DOMContentLoaded", function () {
         "focus-complete-from-timeup-btn"
     );
     const completeForm = document.getElementById("complete-form");
+    const ring = document.getElementById("focus-ring-progress");
+    const ofLabel = document.getElementById("focus-of");
 
-    // FOCUS_DURATION_MINUTES comes from a small inline <script> in
-    // focus.html, set directly from the quest's duration in Django
-    let secondsRemaining = FOCUS_DURATION_MINUTES * 60;
+    const RING_RADIUS = 52;
+    const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
-    // Tracks whether the countdown is currently paused
+    if (ring) {
+        ring.style.strokeDasharray = String(RING_CIRCUMFERENCE);
+        ring.style.strokeDashoffset = "0";
+    }
+
+    let totalSeconds = FOCUS_DURATION_MINUTES * 60;
+    let secondsRemaining = totalSeconds;
     let isPaused = false;
-
-    // Holds the reference returned by setInterval, so we can stop
-    // it later with clearInterval
     let intervalId = null;
 
-    function formatTime(totalSeconds) {
-        // Convert a raw second count into "MM:SS" display text
-        const minutes = Math.floor(totalSeconds / 60);
-        const seconds = totalSeconds % 60;
-
-        // padStart ensures single digits show as "05" not "5"
+    function formatTime(total) {
+        const minutes = Math.floor(total / 60);
+        const seconds = total % 60;
         const minutesText = String(minutes).padStart(2, "0");
         const secondsText = String(seconds).padStart(2, "0");
-
         return minutesText + ":" + secondsText;
+    }
+
+    function updateRing() {
+        if (!ring || totalSeconds <= 0) {
+            return;
+        }
+        const elapsed = totalSeconds - secondsRemaining;
+        const fraction = Math.min(1, Math.max(0, elapsed / totalSeconds));
+        ring.style.strokeDashoffset = String(RING_CIRCUMFERENCE * fraction);
+    }
+
+    function render() {
+        timerDisplay.textContent = formatTime(secondsRemaining);
+        if (ofLabel) {
+            ofLabel.textContent = "OF " + formatTime(totalSeconds);
+        }
+        updateRing();
     }
 
     function tick() {
         if (secondsRemaining <= 0) {
-            // Countdown reached zero — stop ticking and show the
-            // time's-up prompt instead of auto-completing
             clearInterval(intervalId);
             timeUpBox.classList.remove("hidden");
             return;
         }
 
         secondsRemaining -= 1;
-        timerDisplay.textContent = formatTime(secondsRemaining);
+        render();
     }
 
     function startTicking() {
-        // setInterval runs tick() once every 1000 milliseconds
-        // (one second) until we clearInterval it
         intervalId = setInterval(tick, 1000);
     }
 
-    // Show the initial time immediately, then start counting down
-    timerDisplay.textContent = formatTime(secondsRemaining);
+    render();
     startTicking();
 
     pauseBtn.addEventListener("click", function () {
         if (isPaused) {
-            // Currently paused — resume
             startTicking();
-            pauseBtn.textContent = "Pause";
+            pauseBtn.textContent = "❚❚ PAUSE";
         } else {
-            // Currently running — pause
             clearInterval(intervalId);
-            pauseBtn.textContent = "Resume";
+            pauseBtn.textContent = "▶ RESUME";
         }
         isPaused = !isPaused;
     });
 
     addTimeBtn.addEventListener("click", function () {
-        // Add 10 minutes (600 seconds), hide the time's-up prompt,
-        // and start counting down again
         secondsRemaining += 600;
+        totalSeconds += 600;
         timeUpBox.classList.add("hidden");
-        timerDisplay.textContent = formatTime(secondsRemaining);
+        render();
         startTicking();
         isPaused = false;
-        pauseBtn.textContent = "Pause";
+        pauseBtn.textContent = "❚❚ PAUSE";
     });
 
     function submitComplete() {
-        // Submitting the hidden form sends a real POST request to
-        // toggle_quest_complete, exactly like clicking "Mark
-        // complete" on the normal schedule page would
         completeForm.submit();
     }
 

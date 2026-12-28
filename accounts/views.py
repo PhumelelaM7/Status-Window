@@ -67,17 +67,28 @@ def profile(request):
             user=request.user, is_cleared=True
         ).values_list("date", flat=True)
     )
+    days_cleared = len(cleared_dates)
     # Current streak ends today. Highest is the longest run ever.
     streak = compute_streak(cleared_dates, timezone.localdate())
     highest_streak = compute_highest_streak(cleared_dates)
 
+    # Active goals only — completed or inactive goals stay off this list.
+    active_goals = Goal.objects.filter(
+        user=request.user, is_active=True, is_completed=False
+    ).order_by("end_date", "title")
+
+    display_name = user_profile.display_name or request.user.username
+
     context = {
         "profile": user_profile,
         "form": form,
+        "display_name": display_name,
         "quests_completed": quests_completed,
         "goals_completed": goals_completed,
+        "days_cleared": days_cleared,
         "streak": streak,
         "highest_streak": highest_streak,
+        "active_goals": active_goals,
         "date_joined": request.user.date_joined,
     }
     return render(request, "accounts/profile.html", context)

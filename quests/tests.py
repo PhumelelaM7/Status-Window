@@ -270,3 +270,206 @@ class ReportDailyQuestsTests(TestCase):
         self.assertFalse(quest.is_completed)
         self.assertIsNone(quest.completed_at)
         self.assertEqual(self._points(), 0)
+
+
+class FirstRunWelcomeTests(TestCase):
+    """Brand-new accounts get a welcome card instead of empty clutter."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="newbie",
+            password="test-pass-123",
+        )
+        self.client.login(username="newbie", password="test-pass-123")
+
+    def test_new_user_sees_welcome_card_instead_of_empty_clutter(self):
+        """Zero-quest users land on the System welcome card, not the gate."""
+
+        response = self.client.get(reverse("today_schedule"))
+
+        self.assertContains(response, "[ SYSTEM AWAKENING ]")
+        self.assertContains(response, "MITOSHI SENSEI")
+        self.assertContains(response, "I am Mitoshi. Let us set your first day.")
+        self.assertContains(response, "mitoshi-portrait.jpg")
+        self.assertContains(response, "[ STARTER PACK ]")
+        self.assertContains(response, "One tap adds 3 starter quests")
+        self.assertContains(response, "BEGIN")
+        self.assertNotContains(response, "Start My Day")
+        self.assertNotContains(response, "0 / 0 min")
+        self.assertNotContains(response, "No flexible quests today.")
+        self.assertNotContains(response, "No optional quests today.")
+        self.assertNotContains(response, "Clear day")
+        self.assertNotContains(response, "report-daily-quests")
+        # Empty day notes stay collapsed so they do not crowd the phone.
+        self.assertNotContains(response, '<details class="day-notes" open>')
+
+    def test_returning_user_still_sees_start_my_day_gate(self):
+        """Users who already have quests keep the existing start gate."""
+
+        Quest.objects.create(
+            user=self.user,
+            title="LeetCode",
+            scheduled_date=timezone.localdate(),
+        )
+
+        response = self.client.get(reverse("today_schedule"))
+
+        self.assertContains(response, "Start My Day")
+        self.assertNotContains(response, "[ SYSTEM AWAKENING ]")
+
+    def test_quick_start_creates_quest_starts_day_and_redirects(self):
+        """The first-quest form sets start time, starts today, and saves."""
+
+        response = self.client.post(
+            reverse("quick_start_first_quest"),
+            {
+                "title": "Plan today's top priority",
+                "start_time": "08:15",
+                "duration_minutes": "20",
+            },
+        )
+
+        self.assertRedirects(response, reverse("today_schedule"))
+
+        quest = Quest.objects.get(user=self.user)
+        self.assertEqual(quest.title, "Plan today's top priority")
+        self.assertEqual(quest.category, Quest.ESSENTIAL)
+        self.assertEqual(quest.scheduled_date, timezone.localdate())
+        self.assertEqual(quest.duration_minutes, 20)
+
+        schedule = DaySchedule.objects.get(
+            user=self.user, date=timezone.localdate()
+        )
+        self.assertTrue(schedule.day_started)
+        self.assertEqual(schedule.start_time.hour, 8)
+        self.assertEqual(schedule.start_time.minute, 15)
+
+        live = self.client.get(reverse("today_schedule"))
+        # Django escapes the apostrophe in the rendered title.
+        self.assertContains(live, "top priority")
+        self.assertNotContains(live, "[ SYSTEM AWAKENING ]")
+
+    def test_starter_pack_post_creates_three_quests_and_starts_day(self):
+        """One tap loads three Essential starters and opens the live day."""
+
+        response = self.client.post(reverse("load_starter_quests"))
+
+        self.assertRedirects(response, reverse("today_schedule"))
+
+        quests = list(
+            Quest.objects.filter(
+                user=self.user, scheduled_date=timezone.localdate()
+            ).order_by("order")
+        )
+        self.assertEqual(len(quests), 3)
+        self.assertEqual(
+            [quest.title for quest in quests],
+            [
+                "Plan today's top priority",
+                "Deep work block",
+                "End-of-day review",
+            ],
+        )
+        self.assertEqual(
+            [quest.duration_minutes for quest in quests],
+            [15, 60, 15],
+        )
+        for quest in quests:
+            self.assertEqual(quest.category, Quest.ESSENTIAL)
+            self.assertTrue(quest.is_daily_report)
+
+        schedule = DaySchedule.objects.get(
+            user=self.user, date=timezone.localdate()
+        )
+        self.assertTrue(schedule.day_started)
+
+        live = self.client.get(reverse("today_schedule"))
+        self.assertContains(live, "Deep work block")
+        self.assertContains(live, 'action="/report-daily-quests/"')
+        self.assertContains(live, "[ CLEAR DAY ]")
+
+    def test_starter_pack_get_is_a_noop(self):
+        """GET redirects and does not create quests or start the day."""
+
+        response = self.client.get(reverse("load_starter_quests"))
+
+        self.assertRedirects(response, reverse("today_schedule"))
+        self.assertEqual(Quest.objects.filter(user=self.user).count(), 0)
+        self.assertFalse(
+            DaySchedule.objects.filter(
+                user=self.user,
+                date=timezone.localdate(),
+                day_started=True,
+            ).exists()
+        )
+
+
+class SystemHudScreenTests(TestCase):
+    """The redesigned screens keep real data and existing routes."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="MostOddUser",
+            password="test-pass-123",
+        )
+        self.client.login(username="MostOddUser", password="test-pass-123")
+
+    def test_login_page_uses_system_login_hud(self):
+        self.client.logout()
+        response = self.client.get(reverse("login"))
+        self.assertContains(response, "STATUS WINDOW")
+        self.assertContains(response, "Turn your day into quests. Build your streak.")
+        self.assertContains(response, "[ SYSTEM LOGIN ]")
+        self.assertContains(response, "LOG IN")
+        self.assertContains(response, "SIGN UP")
+
+    def test_signup_page_matches_system_styling(self):
+        self.client.logout()
+        response = self.client.get(reverse("signup"))
+        self.assertContains(response, "[ SYSTEM SIGN UP ]")
+        self.assertContains(response, "Turn your day into quests. Build your streak.")
+
+    def test_daily_quest_hud_shows_real_points_and_report(self):
+        today = timezone.localdate()
+        DaySchedule.objects.create(
+            user=self.user,
+            date=today,
+            day_started=True,
+        )
+        Quest.objects.create(
+            user=self.user,
+            title="Morning workout",
+            scheduled_date=today,
+            duration_minutes=45,
+            is_daily_report=True,
+        )
+        self.user.profile.points = 40
+        self.user.profile.save(update_fields=["points"])
+
+        response = self.client.get(reverse("today_schedule"))
+        self.assertContains(response, "[ DAILY QUEST ]")
+        self.assertContains(response, "POINTS")
+        self.assertContains(response, "40")
+        self.assertContains(response, "[ REPORT ]")
+        self.assertContains(response, "Morning workout")
+        self.assertContains(response, "[ CLEAR DAY ]")
+        self.assertContains(response, "TODAY")
+        self.assertContains(response, "GOALS")
+        self.assertContains(response, "STATUS")
+
+    def test_focus_page_shows_system_notification_and_reward(self):
+        quest = Quest.objects.create(
+            user=self.user,
+            title="Frontline prep",
+            scheduled_date=timezone.localdate(),
+            duration_minutes=60,
+        )
+        response = self.client.get(reverse("focus_quest", args=[quest.id]))
+        self.assertContains(response, "[ SYSTEM NOTIFICATION ]")
+        self.assertContains(response, "CURRENT OBJECTIVE")
+        self.assertContains(response, "Frontline prep")
+        self.assertContains(response, "PAUSE")
+        self.assertContains(response, "COMPLETE")
+        self.assertContains(response, "EXIT FOCUS")
+        self.assertContains(response, "Reward on completion: +10 points")
+        self.assertContains(response, "focus-ring-progress")

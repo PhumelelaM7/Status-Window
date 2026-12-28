@@ -3,47 +3,45 @@
 {% block title %}{{ goal.title }} — Status Window{% endblock %}
 
 {% block content %}
+    <div class="hud-frame">
+        <span class="hud-corners" aria-hidden="true"></span>
+        <p class="hud-title">[ GOAL ]</p>
+        <div class="auth-rule"></div>
+        <h1 class="page-title" style="font-size: 1.2rem; letter-spacing: 0.06em;">{{ goal.title }}</h1>
+        <p><strong>Term:</strong> {{ goal.get_term_display }}</p>
+        <p><strong>Why it matters:</strong> {{ goal.why_it_matters }}</p>
+        <p><strong>Success looks like:</strong> {{ goal.success_definition }}</p>
 
-    <!-- Goal details: title, term, and the Earth-ring fields -->
-    <h1>{{ goal.title }}</h1>
-    <p><strong>Term:</strong> {{ goal.get_term_display }}</p>
-    <p><strong>Why it matters:</strong> {{ goal.why_it_matters }}</p>
-    <p><strong>Success looks like:</strong> {{ goal.success_definition }}</p>
-
-    <!-- End date, if one was set -->
-    {% if goal.end_date %}
-        <p><strong>End date:</strong> {{ goal.end_date }}</p>
-    {% endif %}
-
-    <!-- Fire ring: countdown to the goal's deadline, if one is set -->
-    {% if countdown %}
-        <p class="countdown countdown-{{ countdown.status }}">
-            {% if countdown.status == "upcoming" %}
-                🔥 {{ countdown.days_remaining }} days remaining
-            {% elif countdown.status == "today" %}
-                🔥 Deadline is today
-            {% else %}
-                🔥 {{ countdown.days_remaining|cut:"-" }} days overdue
-            {% endif %}
-        </p>
-    {% endif %}
-
-    <!-- Mark this goal complete, or undo if it already is -->
-    <form method="post" action="{% url 'toggle_goal_complete' goal.id %}">
-        {% csrf_token %}
-        {% if goal.is_completed %}
-            <button type="submit" class="complete-btn done">
-                ✅ Completed (click to undo)
-            </button>
-        {% else %}
-            <button type="submit" class="complete-btn">
-                Mark Goal Complete
-            </button>
+        {% if goal.end_date %}
+            <p><strong>End date:</strong> {{ goal.end_date }}</p>
         {% endif %}
-    </form>
 
-    <!-- Every quest currently linked to this goal, with an option -->
-    <!-- to unlink each one without deleting the quest itself -->
+        {% if countdown %}
+            <p class="countdown countdown-{{ countdown.status }}">
+                {% if countdown.status == "upcoming" %}
+                    {{ countdown.days_remaining }} days remaining
+                {% elif countdown.status == "today" %}
+                    Deadline is today
+                {% else %}
+                    {{ countdown.days_remaining|cut:"-" }} days overdue
+                {% endif %}
+            </p>
+        {% endif %}
+
+        <form method="post" action="{% url 'toggle_goal_complete' goal.id %}">
+            {% csrf_token %}
+            {% if goal.is_completed %}
+                <button type="submit" class="complete-btn done btn-block">
+                    Completed (click to undo)
+                </button>
+            {% else %}
+                <button type="submit" class="complete-btn btn-block">
+                    Mark Goal Complete
+                </button>
+            {% endif %}
+        </form>
+    </div>
+
     <h2>Linked Quests</h2>
     {% if quests %}
         <ul>
@@ -52,7 +50,7 @@
                     {{ quest.scheduled_date }} — {{ quest.start_time }}
                     — {{ quest.title }}
                     {% if quest.is_completed %}
-                        ✅
+                        ✓
                     {% endif %}
 
                     <form method="post"
@@ -70,6 +68,5 @@
         <p>No quests linked to this goal yet.</p>
     {% endif %}
 
-    <p><a href="{% url 'goal_list' %}">Back to all goals</a></p>
-
+    <p><a class="page-back" href="{% url 'goal_list' %}">← Back to all goals</a></p>
 {% endblock %}
