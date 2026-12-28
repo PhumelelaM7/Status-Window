@@ -30,6 +30,12 @@
             {% endblock %}
         {% endif %}
 
+        {% if user.is_authenticated and penalty_zone_active %}
+            <a class="penalty-banner" href="{% url 'sensei_hud' %}">
+                [ PENALTY ZONE ] {{ penalty_restriction.recovery_quest_title }}
+            </a>
+        {% endif %}
+
         {% block content %}
         {% endblock %}
     </div>
@@ -54,6 +60,15 @@
                         <circle cx="12" cy="12" r="3"></circle>
                     </svg>
                     GOALS
+                </a>
+                <a href="{% url 'sensei_hud' %}"
+                   class="{% if url_name == 'sensei_hud' %}active{% endif %}">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                        <circle cx="12" cy="8" r="3"></circle>
+                        <path d="M6 19c.8-3 3-5 6-5s5.2 2 6 5"></path>
+                        <path d="M16 4.5c1.4.4 2.5 1.6 2.8 3"></path>
+                    </svg>
+                    SENSEI
                 </a>
                 <a href="{% url 'profile' %}"
                    class="{% if url_name == 'profile' %}active{% endif %}">

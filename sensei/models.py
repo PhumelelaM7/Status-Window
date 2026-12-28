@@ -1,0 +1,183 @@
+"""Database models for Mitoshi Sensei chat, judgments, and Penalty Zone."""
+
+from datetime import timedelta
+
+from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models
+from django.utils import timezone
+
+from goals.models import Goal
+from quests.models import Quest
+
+
+# How many recent turns Mitoshi sees. Older rows stay until the
+# 90-day retention helper deletes them.
+SLIDING_WINDOW_SIZE = 12
+
+# Chat history older than this is eligible for deletion.
+RETENTION_DAYS = 90
+
+
+class SenseiMessage(models.Model):
+    """One turn in a user's conversation with Mitoshi Sensei."""
+
+    ROLE_USER = "user"
+    ROLE_ASSISTANT = "assistant"
+    ROLE_SYSTEM = "system"
+    ROLE_CHOICES = [
+        (ROLE_USER, "User"),
+        (ROLE_ASSISTANT, "Assistant"),
+        (ROLE_SYSTEM, "System"),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="sensei_messages",
+    )
+    role = models.CharField(max_length=16, choices=ROLE_CHOICES)
+    content = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def __str__(self):
+        return f"{self.user} [{self.role}] {self.created_at:%Y-%m-%d %H:%M}"
+
+    @classmethod
+    def sliding_window(cls, user, limit=SLIDING_WINDOW_SIZE):
+        """Return the newest `limit` messages for this user, oldest first.
+
+        The chat prompt uses this window so Groq never receives an
+        unbounded history. The HUD still lists the full retained
+        thread separately.
+        """
+
+        newest = list(
+            cls.objects.filter(user=user).order_by("-created_at", "-id")[:limit]
+        )
+        newest.reverse()
+        return newest
+
+    @classmethod
+    def purge_expired(cls, days=RETENTION_DAYS):
+        """Delete messages older than the retention window.
+
+        Returns the number of rows removed. Safe to call often;
+        a no-op when nothing has aged out.
+        """
+
+        cutoff = timezone.now() - timedelta(days=days)
+        deleted, _ = cls.objects.filter(created_at__lt=cutoff).delete()
+        return deleted
+
+
+class GoalJudgment(models.Model):
+    """Mitoshi's verdict on a quest or goal reflection.
+
+    The LLM may propose a verdict, but this row is written only
+    after Django services validate the payload. points_delta is
+    the amount the service actually applied, not a raw model guess.
+    """
+
+    VERDICT_PASS = "pass"
+    VERDICT_PARTIAL = "partial"
+    VERDICT_FAIL = "fail"
+    VERDICT_CHOICES = [
+        (VERDICT_PASS, "Pass"),
+        (VERDICT_PARTIAL, "Partial"),
+        (VERDICT_FAIL, "Fail"),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="goal_judgments",
+    )
+    quest = models.ForeignKey(
+        Quest,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="judgments",
+    )
+    goal = models.ForeignKey(
+        Goal,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="judgments",
+    )
+    reflection_text = models.TextField()
+    verdict = models.CharField(max_length=8, choices=VERDICT_CHOICES)
+    confidence = models.FloatField(default=0.0)
+    points_delta = models.IntegerField(default=0)
+    reason = models.TextField(blank=True)
+    appealed = models.BooleanField(default=False)
+    override_note = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        target = self.quest or self.goal or "unlinked"
+        return f"{self.user} {self.verdict} ({target})"
+
+
+class RestrictionState(models.Model):
+    """In-app Penalty Zone lock with a mandatory Recovery Quest.
+
+    A restriction is never a dead end: the user can always clear it
+    by completing the Recovery Quest, or by waiting until expires_at.
+    """
+
+    TIER_MIN = 1
+    TIER_MAX = 3
+
+    FEATURE_RANK_PROGRESS = "rank_progress"
+    FEATURE_FOCUS_PERKS = "focus_perks"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="restriction_states",
+    )
+    is_active = models.BooleanField(default=True)
+    penalty_tier = models.PositiveSmallIntegerField(
+        default=1,
+        validators=[
+            MinValueValidator(TIER_MIN),
+            MaxValueValidator(TIER_MAX),
+        ],
+    )
+    locked_features = models.JSONField(default=list, blank=True)
+    reason = models.TextField(blank=True)
+    expires_at = models.DateTimeField(blank=True, null=True)
+    recovery_quest_title = models.CharField(max_length=200)
+    recovery_quest_completed = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    cleared_at = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        state = "active" if self.is_active else "cleared"
+        return f"{self.user} Penalty Zone tier {self.penalty_tier} ({state})"
+
+    def locks(self, feature):
+        """True when this active restriction currently locks `feature`."""
+
+        if not self.is_active:
+            return False
+        return feature in (self.locked_features or [])
+
+    def is_expired(self, now=None):
+        """True when expires_at is set and that moment has passed."""
+
+        if not self.expires_at:
+            return False
+        return (now or timezone.now()) >= self.expires_at

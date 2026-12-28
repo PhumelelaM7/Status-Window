@@ -87,9 +87,12 @@ def toggle_goal_complete(request, goal_id):
         goal.save()
 
         # 50 points for completing a goal. Undoing it takes them back.
+        from sensei.services import GOAL_COMPLETE_XP, award_progress
         if goal.is_completed:
             request.user.profile.adjust_points(50)
+            award_progress(request.user, xp=GOAL_COMPLETE_XP)
         else:
             request.user.profile.adjust_points(-50)
+            award_progress(request.user, xp=-GOAL_COMPLETE_XP)
 
     return redirect("goal_detail", goal_id=goal_id)

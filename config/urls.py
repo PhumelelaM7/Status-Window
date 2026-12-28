@@ -28,6 +28,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('', include('quests.urls')),
     path('', include('goals.urls')),
+    path('sensei/', include('sensei.urls')),
     path('accounts/', include('django.contrib.auth.urls')),
     path('accounts/signup/', signup, name='signup'),
     path('accounts/profile/', profile, name='profile'),

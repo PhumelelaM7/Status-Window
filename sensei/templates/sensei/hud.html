@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Mitoshi Sensei — Status Window{% endblock %}
+
+{% block content %}
+{% if messages %}
+    {% for message in messages %}
+        <p class="flash-message">{{ message }}</p>
+    {% endfor %}
+{% endif %}
+
+<div class="hud-frame sensei-hero">
+    <span class="hud-corners" aria-hidden="true"></span>
+    <p class="hud-title">[ MITOSHI SENSEI ]</p>
+    <div class="auth-rule"></div>
+    <div class="sensei-hero-row">
+        <div class="mitoshi-avatar sensei-portrait">
+            <img src="{% static 'img/mitoshi-portrait.jpg' %}" alt="Mitoshi Sensei">
+        </div>
+        <div>
+            <p class="mitoshi-name">MITOSHI SENSEI</p>
+            <p class="sensei-rankline">
+                RANK <strong>{{ profile.rank }}</strong>
+                · LV <strong>{{ profile.level }}</strong>
+                · XP <strong>{{ profile.xp }}</strong>
+            </p>
+            <p class="sensei-turns">TURNS LEFT TODAY <strong>{{ turns_remaining }}</strong></p>
+        </div>
+    </div>
+</div>
+
+{% if restriction %}
+<div class="hud-frame penalty-panel">
+    <span class="hud-corners" aria-hidden="true"></span>
+    <p class="hud-title penalty-title">[ PENALTY ZONE ]</p>
+    <div class="auth-rule penalty-rule"></div>
+    <p class="penalty-tier">TIER {{ restriction.penalty_tier }}</p>
+    <p class="penalty-reason">{{ restriction.reason }}</p>
+    <p class="penalty-locks">
+        LOCKED:
+        {% for feature in restriction.locked_features %}
+            {{ feature }}{% if not forloop.last %}, {% endif %}
+        {% empty %}
+            none
+        {% endfor %}
+    </p>
+    {% if restriction.expires_at %}
+        <p class="penalty-expiry">Expires {{ restriction.expires_at|date:"M j, H:i" }}</p>
+    {% endif %}
+    <div class="recovery-box">
+        <p class="status-label">MANDATORY RECOVERY QUEST</p>
+        <p class="recovery-title">{{ restriction.recovery_quest_title }}</p>
+        <form method="post" action="{% url 'sensei_recover' %}">
+            {% csrf_token %}
+            <label for="proof_text">PROOF OF RECOVERY</label>
+            <textarea id="proof_text" name="proof_text" rows="2"
+                      placeholder="State what you completed to clear this restriction."></textarea>
+            <button type="submit" class="penalty-btn">[ CLEAR PENALTY ZONE ]</button>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<div class="hud-frame">
+    <span class="hud-corners" aria-hidden="true"></span>
+    <p class="hud-title">[ COUNSEL ]</p>
+    <div class="auth-rule"></div>
+    <div class="sensei-thread" id="sensei-thread">
+        {% for message in thread %}
+            <div class="sensei-bubble {{ message.role }}">
+                <p class="sensei-role">{{ message.role|upper }}</p>
+                <p>{{ message.content }}</p>
+            </div>
+        {% empty %}
+            <p class="category-empty">No counsel yet. Speak, hunter.</p>
+        {% endfor %}
+    </div>
+    <form method="post" action="{% url 'sensei_chat' %}" class="sensei-chat-form" id="sensei-chat-form">
+        {% csrf_token %}
+        <label for="sensei-message">MESSAGE</label>
+        <textarea id="sensei-message" name="message" rows="3"
+                  placeholder="Ask Mitoshi for the next step..." required></textarea>
+        <button type="submit">[ SPEAK ]</button>
+    </form>
+</div>
+
+<div class="hud-frame">
+    <span class="hud-corners" aria-hidden="true"></span>
+    <p class="hud-title">[ JUDGMENT ]</p>
+    <div class="auth-rule"></div>
+    <p class="sensei-help">Submit proof for a quest or a goal. Pass and partial award points and XP. Fail opens the Penalty Zone.</p>
+    <form method="post" action="{% url 'sensei_judge' %}" class="sensei-judge-form">
+        {% csrf_token %}
+        <label for="quest_id">QUEST</label>
+        <select id="quest_id" name="quest_id">
+            <option value="">— none —</option>
+            {% for quest in quests %}
+                <option value="{{ quest.id }}">{{ quest.title }} ({{ quest.scheduled_date }})</option>
+            {% endfor %}
+        </select>
+        <label for="goal_id">GOAL</label>
+        <select id="goal_id" name="goal_id">
+            <option value="">— none —</option>
+            {% for goal in goals %}
+                <option value="{{ goal.id }}">{{ goal.title }}</option>
+            {% endfor %}
+        </select>
+        <label for="reflection_text">REFLECTION / PROOF</label>
+        <textarea id="reflection_text" name="reflection_text" rows="4"
+                  placeholder="What did you actually do? Be specific." required></textarea>
+        <button type="submit">[ SUBMIT FOR JUDGMENT ]</button>
+    </form>
+    {% if latest_judgment %}
+        <p class="sensei-last-verdict">
+            LAST VERDICT: {{ latest_judgment.verdict|upper }}
+            · {{ latest_judgment.reason }}
+        </p>
+    {% endif %}
+</div>
+{% endblock %}

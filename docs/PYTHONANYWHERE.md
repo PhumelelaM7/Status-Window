@@ -229,6 +229,9 @@ All settings come from environment variables (see `.env.example`):
 | `DB_ENGINE` | `mysql` or `sqlite` | `mysql` |
 | `DB_PATH` | SQLite file | `db.sqlite3` in the project folder |
 | `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | MySQL/MariaDB only | see `.env.example` |
+| `GROQ_API_KEY` | Groq Free key for Mitoshi Sensei. Empty uses the offline fallback | empty |
+| `GROQ_MODEL` | Groq chat model | `llama-3.3-70b-versatile` |
+| `SENSEI_DAILY_TURN_LIMIT` | Per-user Sensei chat turns per day | `15` |
 
 On your own computer, keep `DJANGO_DEBUG=True` (and a `DJANGO_SECRET_KEY`) in your local
 `.env`. With DEBUG on, secure cookies and the production checks are off, so local
