@@ -5,13 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Offline - Status Window</title>
     <meta name="robots" content="noindex">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Rajdhani:wght@400;600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
-<body>
+<body class="auth-body">
     <div class="app-shell">
-        <h1>You are offline</h1>
-        <p>Status Window needs a connection to load your quests. Your data is safe on the server.</p>
-        <p><button type="button" onclick="window.location.reload()">Try again</button></p>
+        <div class="hud-frame">
+            <span class="hud-corners" aria-hidden="true"></span>
+            <p class="hud-title">[ SYSTEM OFFLINE ]</p>
+            <div class="auth-rule"></div>
+            <p>You are offline. Status Window needs a connection to load your quests. Your data is safe on the server.</p>
+            <p><button type="button" class="btn-block" onclick="window.location.reload()">Try again</button></p>
+        </div>
     </div>
 </body>
 </html>

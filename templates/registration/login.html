@@ -2,17 +2,37 @@
 
 {% block title %}Login — Status Window{% endblock %}
 
+{% block body_class %}auth-body{% endblock %}
+
 {% block content %}
+    <div class="auth-hero">
+        <p class="system-mark">◆ SYSTEM</p>
+        <h1>STATUS WINDOW</h1>
+        <p class="subtitle">Turn your day into quests. Build your streak.</p>
+    </div>
 
-    <h1>Login</h1>
-    <p class="app-subtitle">Turn your day into quests, clear them for points, and build your streak.</p>
+    <div class="hud-frame auth-card">
+        <span class="hud-corners" aria-hidden="true"></span>
+        <p class="hud-title">[ SYSTEM LOGIN ]</p>
+        <div class="auth-rule"></div>
 
-    <form method="post">
-        {% csrf_token %}
-        {{ form.as_p }}
-        <button type="submit">Log In</button>
-    </form>
+        <form method="post">
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+                {{ form.non_field_errors }}
+            {% endif %}
 
-    <p><a href="{% url 'signup' %}">Don't have an account? Sign up</a></p>
+            <label for="{{ form.username.id_for_label }}">USERNAME</label>
+            {{ form.username }}
+            {{ form.username.errors }}
 
+            <label for="{{ form.password.id_for_label }}" style="margin-top: 14px;">PASSWORD</label>
+            {{ form.password }}
+            {{ form.password.errors }}
+
+            <button type="submit" class="btn-block">LOG IN</button>
+        </form>
+    </div>
+
+    <p class="auth-switch">No account yet? <a href="{% url 'signup' %}">SIGN UP</a></p>
 {% endblock %}

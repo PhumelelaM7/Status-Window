@@ -100,6 +100,16 @@ def today_schedule(request, year=None, month=None, day=None):
         optional_quests, day_schedule.start_time
     )
 
+    def _done_total(rows):
+        """Count completed quests against the category's full list."""
+        total = len(rows)
+        done = sum(1 for row in rows if row["quest"].is_completed)
+        return done, total
+
+    essential_done, essential_total = _done_total(essential_rows)
+    flexible_done, flexible_total = _done_total(flexible_rows)
+    optional_done, optional_total = _done_total(optional_rows)
+
 
     # Compute today's progress from this user's quests only
     progress = compute_progress(quests)
@@ -146,10 +156,18 @@ def today_schedule(request, year=None, month=None, day=None):
         "has_any_quests": has_any_quests,
         "total_quests_today": total_quests_today,
         "show_first_run_welcome": show_first_run_welcome,
+        "points": request.user.profile.points,
+        "essential_done": essential_done,
+        "essential_total": essential_total,
+        "flexible_done": flexible_done,
+        "flexible_total": flexible_total,
+        "optional_done": optional_done,
+        "optional_total": optional_total,
         # First-run form defaults to the real clock time so a new
         # quest is not already overdue when the account is created
         # later in the day.
-        "welcome_start_time": timezone.localtime().strftime("%H:%M"),
+        # Match the awakening mockup default; the user can still change it.
+        "welcome_start_time": "09:30",
     }
 
     return render(request, "quests/today.html", context)

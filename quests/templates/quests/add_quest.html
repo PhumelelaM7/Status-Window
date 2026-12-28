@@ -3,13 +3,15 @@
 {% block title %}Add Quest — Status Window{% endblock %}
 
 {% block content %}
-    <h1>Add a New Quest</h1>
-
-    <form method="post">
-        {% csrf_token %}
-        {{ form.as_p }}
-        <button type="submit">Save Quest</button>
-    </form>
-
-    <p><a href="{% url 'today_schedule' %}">Back to today's schedule</a></p>
+    <div class="hud-frame">
+        <span class="hud-corners" aria-hidden="true"></span>
+        <p class="hud-title">[ ADD QUEST ]</p>
+        <div class="auth-rule"></div>
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit" class="btn-block">Save Quest</button>
+        </form>
+    </div>
+    <p><a class="page-back" href="{% url 'today_schedule' %}">← Back to today's schedule</a></p>
 {% endblock %}

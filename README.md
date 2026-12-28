@@ -64,7 +64,7 @@ Design guardrails: a streak is a measurement, not the objective. A missed quest 
 - **Python 3.12**, **Django 6.1**
 - **MariaDB 12.3** via the `mysqlclient` connector
 - Server-rendered Django templates, plain CSS, and a little vanilla JavaScript (overdue watcher, focus timer)
-- Fonts: Orbitron and Rajdhani (Google Fonts)
+- Fonts: Orbitron, Rajdhani, and Share Tech Mono (Google Fonts)
 
 ---
 
@@ -83,8 +83,9 @@ status-window-python/
 │   └── templates/quests/    # today.html, _quest_row.html, focus.html, ...
 ├── templates/               # base.html, registration/login.html
 ├── static/
-│   ├── css/style.css        # main System Window theme
+│   ├── css/style.css        # Solo Leveling System HUD theme
 │   ├── css/focus.css        # focus-mode page only
+│   ├── img/mitoshi-portrait.jpg
 │   └── js/                  # quest-watcher.js, focus.js
 ├── main.py, statuswindow.kv # legacy Kivy version (kept on master; can be removed here)
 └── README.md
