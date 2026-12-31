@@ -1,6 +1,7 @@
 """Tests for the daily Report button and quest completion."""
 
-from datetime import timedelta
+from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from django.contrib.auth.models import User
 from django.test import TestCase
@@ -9,6 +10,7 @@ from django.utils import timezone
 
 from .forms import QuestForm
 from .models import DaySchedule, Quest
+from .scheduling import is_quest_overdue, quest_end_datetime
 
 
 class ReportDailyQuestsTests(TestCase):
@@ -473,3 +475,169 @@ class SystemHudScreenTests(TestCase):
         self.assertContains(response, "EXIT FOCUS")
         self.assertContains(response, "Reward on completion: +10 points")
         self.assertContains(response, "focus-ring-progress")
+
+
+# Africa/Johannesburg has no DST, so a fixed offset is enough to
+# pin "now" without depending on the machine clock.
+JOHANNESBURG = ZoneInfo("Africa/Johannesburg")
+
+
+def _jhb(year, month, day, hour, minute):
+    """Build an aware datetime in the app's local time zone."""
+
+    return datetime(year, month, day, hour, minute, tzinfo=JOHANNESBURG)
+
+
+class QuestOverdueOvernightTests(TestCase):
+    """Overnight quests stay open until their real end, next calendar day."""
+
+    def test_end_datetime_uses_johannesburg_and_rolls_past_midnight(self):
+        """23:00–01:00 ends at 01:00 the next day in Africa/Johannesburg."""
+
+        end_at = quest_end_datetime(
+            date(2026, 12, 30),
+            time(23, 0),
+            time(1, 0),
+        )
+
+        self.assertTrue(timezone.is_aware(end_at))
+        self.assertEqual(end_at, _jhb(2026, 12, 31, 1, 0))
+        self.assertEqual(str(end_at.tzinfo), "Africa/Johannesburg")
+
+    def test_overnight_quest_not_overdue_at_2330_same_evening(self):
+        """A 23:00–01:00 quest is still running at 23:30."""
+
+        self.assertFalse(
+            is_quest_overdue(
+                date(2026, 12, 30),
+                time(23, 0),
+                time(1, 0),
+                now=_jhb(2026, 12, 30, 23, 30),
+            )
+        )
+
+    def test_overnight_quest_not_overdue_at_0030_next_day(self):
+        """After midnight the same overnight block is still in progress."""
+
+        self.assertFalse(
+            is_quest_overdue(
+                date(2026, 12, 30),
+                time(23, 0),
+                time(1, 0),
+                now=_jhb(2026, 12, 31, 0, 30),
+            )
+        )
+
+    def test_overnight_quest_overdue_at_0130_next_day(self):
+        """Once 01:00 has passed on the next day, the quest is overdue."""
+
+        self.assertTrue(
+            is_quest_overdue(
+                date(2026, 12, 30),
+                time(23, 0),
+                time(1, 0),
+                now=_jhb(2026, 12, 31, 1, 30),
+            )
+        )
+
+    def test_same_day_quest_behavior_is_unchanged(self):
+        """A normal 09:00–10:00 quest is open before 10:00 and overdue after."""
+
+        scheduled = date(2026, 12, 31)
+        start = time(9, 0)
+        end = time(10, 0)
+
+        self.assertEqual(
+            quest_end_datetime(scheduled, start, end),
+            _jhb(2026, 12, 31, 10, 0),
+        )
+        self.assertFalse(
+            is_quest_overdue(
+                scheduled, start, end, now=_jhb(2026, 12, 31, 9, 30)
+            )
+        )
+        self.assertTrue(
+            is_quest_overdue(
+                scheduled, start, end, now=_jhb(2026, 12, 31, 10, 30)
+            )
+        )
+
+    def test_previous_day_overnight_quest_uses_its_own_schedule_date(self):
+        """End-before-start on yesterday's board ends this morning, not last night."""
+
+        yesterday = date(2026, 12, 30)
+        start = time(23, 0)
+        end = time(1, 0)
+
+        # Clock-only checks treat 01:00 as already past at 23:30 on
+        # the 30th, and treat 01:00 on the 31st as belonging to the
+        # 30th morning. Both of those readings are wrong.
+        self.assertFalse(
+            is_quest_overdue(
+                yesterday, start, end, now=_jhb(2026, 12, 30, 23, 30)
+            )
+        )
+        self.assertFalse(
+            is_quest_overdue(
+                yesterday, start, end, now=_jhb(2026, 12, 31, 0, 30)
+            )
+        )
+        self.assertTrue(
+            is_quest_overdue(
+                yesterday, start, end, now=_jhb(2026, 12, 31, 1, 30)
+            )
+        )
+
+    def test_equal_start_and_end_also_rolls_to_the_next_day(self):
+        """When end equals start, the block is treated as wrapping midnight."""
+
+        end_at = quest_end_datetime(
+            date(2026, 12, 30),
+            time(23, 0),
+            time(23, 0),
+        )
+        self.assertEqual(end_at, _jhb(2026, 12, 31, 23, 0))
+        self.assertFalse(
+            is_quest_overdue(
+                date(2026, 12, 30),
+                time(23, 0),
+                time(23, 0),
+                now=_jhb(2026, 12, 30, 23, 30),
+            )
+        )
+
+    def test_schedule_page_exposes_overnight_end_datetime(self):
+        """The live board gives the watcher a real end instant, not just HH:MM."""
+
+        user = User.objects.create_user(
+            username="nightowl",
+            password="test-pass-123",
+        )
+        self.client.login(username="nightowl", password="test-pass-123")
+
+        scheduled = date(2026, 12, 30)
+        DaySchedule.objects.create(
+            user=user,
+            date=scheduled,
+            start_time=time(23, 0),
+            day_started=True,
+        )
+        Quest.objects.create(
+            user=user,
+            title="Late raid",
+            scheduled_date=scheduled,
+            duration_minutes=120,
+        )
+
+        response = self.client.get(
+            reverse(
+                "today_schedule_dated",
+                args=[scheduled.year, scheduled.month, scheduled.day],
+            )
+        )
+
+        self.assertContains(response, 'data-end-time="01:00"')
+        self.assertContains(response, 'data-start-time="23:00"')
+        self.assertContains(response, 'data-scheduled-date="2026-12-30"')
+        # 01:00 on 31 Dec in Johannesburg is 2026-12-31T01:00:00+02:00
+        self.assertContains(response, "2026-12-31T01:00:00+02:00")

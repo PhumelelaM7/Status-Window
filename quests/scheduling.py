@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta
 
+from django.utils import timezone
+
 
 def compute_schedule(quests, day_start_time, reschedule_from=None):
     """Work out each quest's start/end time in order.
@@ -50,6 +52,56 @@ def _minutes_to_time(total_minutes):
     total_minutes = int(total_minutes) % (24 * 60)
     hours, minutes = divmod(total_minutes, 60)
     return datetime.min.time().replace(hour=hours, minute=minutes)
+
+
+def quest_end_datetime(scheduled_date, start_time, end_time):
+    """Turn a quest's date and clock times into an aware end datetime.
+
+    Start and end are stored as clock times, so a block that runs
+    past midnight comes back from compute_schedule() with an end
+    earlier than (or equal to) its start. In that case the end
+    belongs to the next calendar day relative to scheduled_date.
+
+    The result is localized with Django's current time zone
+    (Africa/Johannesburg when USE_TZ is on), matching localdate()
+    and localtime() elsewhere in the app.
+    """
+
+    end_date = scheduled_date
+    # Equal times also wrap: a 24-hour block ends at the same
+    # clock reading on the following day.
+    if end_time <= start_time:
+        end_date = scheduled_date + timedelta(days=1)
+
+    naive_end = datetime.combine(end_date, end_time)
+    if timezone.is_naive(naive_end):
+        return timezone.make_aware(naive_end)
+    return naive_end
+
+
+def is_quest_overdue(scheduled_date, start_time, end_time, now=None):
+    """Return True when now is strictly after the quest's real end.
+
+    now defaults to the current local time. A naive now is treated
+    as local time in the active Django time zone.
+    """
+
+    if now is None:
+        now = timezone.localtime()
+    elif timezone.is_naive(now):
+        now = timezone.make_aware(now)
+
+    return now > quest_end_datetime(scheduled_date, start_time, end_time)
+
+
+def attach_quest_end_datetimes(rows, scheduled_date):
+    """Stamp each compute_schedule() row with its aware end datetime."""
+
+    for row in rows:
+        row["end_at"] = quest_end_datetime(
+            scheduled_date, row["start"], row["end"]
+        )
+    return rows
 
 
 def compute_streak(cleared_dates, today):

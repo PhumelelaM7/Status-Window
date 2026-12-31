@@ -13,7 +13,12 @@ from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from .models import Quest, DaySchedule
 from .forms import QuestForm
-from .scheduling import compute_schedule, compute_streak, compute_progress
+from .scheduling import (
+    attach_quest_end_datetimes,
+    compute_schedule,
+    compute_streak,
+    compute_progress,
+)
 
 
 # Practical first-day pack for brand-new accounts. All three are
@@ -102,6 +107,12 @@ def today_schedule(request, year=None, month=None, day=None):
     optional_rows = compute_schedule(
         optional_quests, day_schedule.start_time
     )
+
+    # The overdue watcher needs a real end instant. Clock times
+    # alone cannot tell 01:00 tonight from 01:00 this morning.
+    attach_quest_end_datetimes(essential_rows, viewed_date)
+    attach_quest_end_datetimes(flexible_rows, viewed_date)
+    attach_quest_end_datetimes(optional_rows, viewed_date)
 
     def _done_total(rows):
         """Count completed quests against the category's full list."""

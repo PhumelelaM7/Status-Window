@@ -1,9 +1,14 @@
 <!-- A single quest card. timeline-panel stays on the card so the
-     overdue watcher can still read data-quest-id / data-end-time. -->
+     overdue watcher can still read data-quest-id / data-end-at.
+     data-end-at is a full local datetime: overnight blocks end on
+     the next calendar day, which a bare HH:MM cannot express. -->
 <article class="quest-card timeline-panel {% if row.quest.is_failed %}failed{% endif %} {% if row.quest.is_completed %}completed{% endif %} {% if not row.quest.is_enabled %}disabled{% endif %}"
          data-quest-id="{{ row.quest.id }}"
          data-quest-title="{{ row.quest.title }}"
+         data-scheduled-date="{{ row.quest.scheduled_date|date:'Y-m-d' }}"
+         data-start-time="{{ row.start|time:'H:i' }}"
          data-end-time="{{ row.end|time:'H:i' }}"
+         data-end-at="{{ row.end_at|date:'c' }}"
          data-is-completed="{{ row.quest.is_completed|yesno:'true,false' }}"
          data-is-failed="{{ row.quest.is_failed|yesno:'true,false' }}">
 
