@@ -1648,7 +1648,7 @@ button.action-btn-report {
 
 .auth-sensei-guide p {
     margin: 0 0 4px;
-    color: var(--muted);
+    color: #d4e4f4;
     font-size: 0.92rem;
 }
 
@@ -2595,7 +2595,7 @@ select {
 
 .intro-flash,
 .intro-blackout {
-    position: absolute;
+    position: fixed;
     inset: 0;
     pointer-events: none;
     opacity: 0;
@@ -2603,7 +2603,7 @@ select {
 
 .intro-flash {
     background: #ffffff;
-    z-index: 4;
+    z-index: 90;
 }
 
 .intro-blackout {
@@ -2637,7 +2637,7 @@ select {
 .system-intro.intro-phase-strike .intro-strike {
     opacity: 1;
     transform: scaleX(1);
-    transition: transform 0.08s linear, opacity 0.04s linear;
+    transition: transform 0.16s ease-out, opacity 0.08s linear;
 }
 
 .system-intro.intro-phase-strike .intro-strike-glyphs {
@@ -2652,6 +2652,10 @@ select {
 }
 
 .system-intro.intro-phase-open .intro-strike {
+    opacity: 1;
+}
+
+.system-intro.intro-phase-ready .intro-strike {
     opacity: 0;
 }
 
@@ -2745,7 +2749,7 @@ select {
 
 .system-intro.intro-flash-on .intro-flash {
     opacity: 1;
-    transition: opacity 0.08s linear;
+    transition: opacity 0.04s linear;
 }
 
 .system-intro.intro-blackout-on .intro-blackout {
@@ -2755,9 +2759,22 @@ select {
 
 .system-intro.intro-collapse .intro-window {
     animation: none;
+    opacity: 1;
+    transform: scaleY(0.015);
+    transition: transform 0.45s ease-in, opacity 0.18s linear 0.28s;
+}
+
+.system-intro.intro-collapse .intro-inner,
+.system-intro.intro-collapse .intro-frame-shape,
+.system-intro.intro-collapse .intro-bar,
+.system-intro.intro-collapse .intro-bracket,
+.system-intro.intro-collapse .intro-winged-sun,
+.system-intro.intro-collapse .intro-scarab-node,
+.system-intro.intro-collapse .intro-glyph-band,
+.system-intro.intro-collapse .intro-rail,
+.system-intro.intro-collapse .intro-side-tick {
     opacity: 0;
-    transform: scaleY(0.02);
-    transition: transform 0.28s ease-in, opacity 0.2s linear;
+    transition: opacity 0.2s linear 0.22s;
 }
 
 .system-intro.intro-gone {
@@ -2850,6 +2867,14 @@ select {
     .system-intro.intro-collapse .intro-window {
         opacity: 1;
         transform: none;
+        transition: none !important;
+    }
+
+    .system-intro.intro-collapse .intro-inner,
+    .system-intro.intro-collapse .intro-frame-shape,
+    .system-intro.intro-collapse .intro-bar,
+    .system-intro.intro-collapse .intro-glyph-band {
+        opacity: 1;
         transition: none !important;
     }
 

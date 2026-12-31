@@ -338,12 +338,14 @@
             root.classList.add("intro-glitch");
             window.setTimeout(function () {
                 root.classList.remove("intro-glitch");
+                root.classList.remove("intro-phase-ready");
+                void root.offsetWidth;
                 root.classList.add("intro-collapse");
             }, 120);
             window.setTimeout(function () {
                 hideIntro(root);
                 revealWelcome();
-            }, 560);
+            }, 600);
         }
 
         function acceptYes(event) {
@@ -376,7 +378,7 @@
             }, 1970);
             window.setTimeout(function () {
                 window.location.href = registerUrl;
-            }, 2140);
+            }, 2270);
         }
 
         function startCountdown() {
@@ -449,14 +451,14 @@
             }, 600);
             window.setTimeout(function () {
                 root.classList.add("intro-phase-open");
-            }, 600);
+            }, 780);
             window.setTimeout(function () {
                 root.classList.remove("intro-armed");
                 root.classList.add("intro-phase-ready");
-            }, 1000);
+            }, 1180);
             window.setTimeout(function () {
                 goToStep(1);
-            }, 1150);
+            }, 1300);
         }
 
         root.addEventListener("pointerdown", unlockAudio, { once: true });
