@@ -24,6 +24,7 @@ from sensei.unlocks import (
     FEATURE_TODAY,
     require_feature,
 )
+from sensei.intro import should_show_intro
 from sensei.welcome import welcome_context
 
 
@@ -78,7 +79,9 @@ def today_schedule(request, year=None, month=None, day=None):
 
     if not request.user.is_authenticated:
         if year is None and month is None and day is None:
-            return render(request, "sensei/welcome.html", welcome_context())
+            context = welcome_context()
+            context["show_intro"] = should_show_intro(request)
+            return render(request, "sensei/welcome.html", context)
         return redirect("sensei_welcome")
 
     from sensei.unlocks import feature_unlocked, lock_message_for
