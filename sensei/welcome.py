@@ -15,10 +15,7 @@ WELCOME_DIALOGUE = (
     },
     {
         "speaker": "MITOSHI",
-        "text": (
-            f"I am Mitoshi. {CULTIVATION_LINE} Ask me what this System is, "
-            "then register to begin your training."
-        ),
+        "text": f"I am Mitoshi. {CULTIVATION_LINE}",
     },
 )
 

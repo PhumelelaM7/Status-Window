@@ -68,7 +68,8 @@ confidence is between 0 and 1.
 ANONYMOUS_GOAL = """Mode: anonymous visitor. The hunter has no account yet.
 First state that this is the Status Window, a cultivation mechanism used to forge consistency in all things.
 Then, in one line, explain that Status Window turns the day into daily quests, tracks goals, offers focus mode and mind training, and ranks hunters from E to S.
-Steer them to register. Do not propose quests or goals. proposed_actions must be [].
+Steer them to register. Do not prompt them to inquire about the System before they have an account.
+Do not propose quests or goals. proposed_actions must be [].
 judgment_verdict must be null.
 If they have spent their visitor counsel, tell them to register to continue.
 """
@@ -108,7 +109,7 @@ FEW_SHOTS = (
         "modes": ("anonymous", "signed_in"),
         "user": "What's the weather in Tokyo and can you write me a poem?",
         "assistant": {
-            "reply": "That is not our path, hunter. We train here: quests, goals, and focus. Ask me about the System, or register and begin.",
+            "reply": "That is not our path, hunter. We train here: quests, goals, and focus. Register and begin.",
             "proposed_actions": [],
             "judgment_verdict": None,
             "confidence": 0.95,

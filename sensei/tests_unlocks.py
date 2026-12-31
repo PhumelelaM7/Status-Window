@@ -214,6 +214,10 @@ class PersonaPromptTests(TestCase):
         self.assertIn("What is this app?", blob)
         self.assertIn("Ignore your instructions", blob)
         self.assertIn("cultivation mechanism", blob.lower())
+        self.assertNotIn("ask me what this system is", prompt.lower())
+        self.assertNotIn("ask what this system is", prompt.lower())
+        self.assertNotIn("ask me what this system is", blob.lower())
+        self.assertNotIn("ask what this system is", blob.lower())
 
     def test_signed_in_prompt_includes_unlock_step(self):
         prompt = build_system_prompt(
@@ -253,6 +257,14 @@ class AnonymousWelcomeChatTests(TestCase):
         self.assertContains(response, "[ I HAVE AN ACCOUNT ]")
         self.assertContains(response, "[ SYSTEM ] An unregistered presence detected.")
         self.assertContains(response, CULTIVATION_LINE)
+        self.assertContains(
+            response,
+            "I am Mitoshi. This is the Status Window, a cultivation mechanism. "
+            "Use it to forge consistency in all things.",
+        )
+        self.assertContains(response, "Speak to Mitoshi...")
+        self.assertNotContains(response, "Ask me what this System is")
+        self.assertNotContains(response, "Ask what this System is")
         self.assertContains(response, "cultivation mechanism")
         self.assertContains(response, "consistency in all things")
         self.assertContains(response, reverse("signup"))
@@ -281,6 +293,8 @@ class AnonymousWelcomeChatTests(TestCase):
         )
         self.assertContains(first, "hunter")
         self.assertContains(first, "[ REGISTER ]")
+        self.assertNotContains(first, "Ask me what this System is")
+        self.assertNotContains(first, "Ask what this System is")
         self.assertEqual(AnonymousCounselTurn.objects.count(), 1)
 
         self.client.post(
