@@ -8,6 +8,8 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from sensei.unlocks import grant_full_unlock
+
 from .forms import QuestForm
 from .models import DaySchedule, Quest
 from .scheduling import is_quest_overdue, quest_end_datetime
@@ -28,6 +30,8 @@ class ReportDailyQuestsTests(TestCase):
             password="test-pass-123",
         )
         self.client.login(username="tony", password="test-pass-123")
+        grant_full_unlock(self.user)
+        grant_full_unlock(self.other)
 
     def _make_quest(self, user=None, title="LeetCode", **kwargs):
         """Create a quest, flagged for the daily report unless overridden."""
@@ -201,7 +205,7 @@ class ReportDailyQuestsTests(TestCase):
 
         self.assertRedirects(
             response,
-            "/accounts/login/?next=/report-daily-quests/",
+            "/sensei/welcome/?next=/report-daily-quests/",
         )
         quest.refresh_from_db()
         self.assertFalse(quest.is_completed)
@@ -284,9 +288,20 @@ class FirstRunWelcomeTests(TestCase):
         )
         self.client.login(username="newbie", password="test-pass-123")
 
-    def test_new_user_sees_welcome_card_instead_of_empty_clutter(self):
-        """Zero-quest users land on the System welcome card, not the gate."""
+    def _speak_with_mitoshi(self):
+        """A first Sensei message opens Daily Quests for a fresh hunter."""
 
+        self.client.post(reverse("sensei_chat"), {"message": "I am ready to train."})
+
+    def test_new_user_sees_welcome_card_instead_of_empty_clutter(self):
+        """Zero-quest users meet Mitoshi first; TODAY stays locked until they speak."""
+
+        locked = self.client.get(reverse("today_schedule"), follow=True)
+        self.assertContains(locked, "[ SYSTEM AWAKENING ]")
+        self.assertContains(locked, "[ LOCKED ] Speak with Mitoshi to open Daily Quests.")
+        self.assertContains(locked, "LOCK")
+
+        self._speak_with_mitoshi()
         response = self.client.get(reverse("today_schedule"))
 
         self.assertContains(response, "[ SYSTEM AWAKENING ]")
@@ -322,6 +337,7 @@ class FirstRunWelcomeTests(TestCase):
     def test_quick_start_creates_quest_starts_day_and_redirects(self):
         """The first-quest form sets start time, starts today, and saves."""
 
+        self._speak_with_mitoshi()
         response = self.client.post(
             reverse("quick_start_first_quest"),
             {
@@ -354,6 +370,7 @@ class FirstRunWelcomeTests(TestCase):
     def test_starter_pack_post_creates_three_quests_and_starts_day(self):
         """One tap loads three Essential starters and opens the live day."""
 
+        self._speak_with_mitoshi()
         response = self.client.post(reverse("load_starter_quests"))
 
         self.assertRedirects(response, reverse("today_schedule"))
@@ -387,12 +404,14 @@ class FirstRunWelcomeTests(TestCase):
 
         live = self.client.get(reverse("today_schedule"))
         self.assertContains(live, "Deep work block")
-        self.assertContains(live, 'action="/report-daily-quests/"')
         self.assertContains(live, "[ CLEAR DAY ]")
+        # Report stays locked until the hunter submits a first judgment.
+        self.assertNotContains(live, 'action="/report-daily-quests/"')
 
     def test_starter_pack_get_is_a_noop(self):
         """GET redirects and does not create quests or start the day."""
 
+        self._speak_with_mitoshi()
         response = self.client.get(reverse("load_starter_quests"))
 
         self.assertRedirects(response, reverse("today_schedule"))
@@ -415,6 +434,7 @@ class SystemHudScreenTests(TestCase):
             password="test-pass-123",
         )
         self.client.login(username="MostOddUser", password="test-pass-123")
+        grant_full_unlock(self.user)
 
     def test_login_page_uses_system_login_hud(self):
         self.client.logout()

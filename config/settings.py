@@ -101,6 +101,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'sensei.context_processors.penalty_zone',
+                'sensei.context_processors.feature_unlocks',
             ],
         },
     },
@@ -230,9 +231,34 @@ try:
 except ValueError:
     SENSEI_DAILY_TURN_LIMIT = 15
 
-# Where Django sends users after a successful login, since we
-# don't use the default /accounts/profile/ destination
-LOGIN_REDIRECT_URL = "today_schedule"
+# Anonymous welcome chat: small caps so logged-out Groq use stays cheap.
+try:
+    SENSEI_ANON_SESSION_LIMIT = int(os.getenv('SENSEI_ANON_SESSION_LIMIT', '6'))
+except ValueError:
+    SENSEI_ANON_SESSION_LIMIT = 6
+try:
+    SENSEI_ANON_IP_DAILY_LIMIT = int(os.getenv('SENSEI_ANON_IP_DAILY_LIMIT', '20'))
+except ValueError:
+    SENSEI_ANON_IP_DAILY_LIMIT = 20
+try:
+    SENSEI_ANON_MAX_TOKENS = int(os.getenv('SENSEI_ANON_MAX_TOKENS', '160'))
+except ValueError:
+    SENSEI_ANON_MAX_TOKENS = 160
+try:
+    SENSEI_ANON_MAX_INPUT = int(os.getenv('SENSEI_ANON_MAX_INPUT', '280'))
+except ValueError:
+    SENSEI_ANON_MAX_INPUT = 280
+try:
+    SENSEI_CHAT_MAX_TOKENS = int(os.getenv('SENSEI_CHAT_MAX_TOKENS', '280'))
+except ValueError:
+    SENSEI_CHAT_MAX_TOKENS = 280
+
+# Logged-out visitors meet Mitoshi first, then register or log in.
+LOGIN_URL = "sensei_welcome"
+
+# After login or signup the hunter lands on Mitoshi, step 0 of
+# the unlock ladder, not on Daily Quests.
+LOGIN_REDIRECT_URL = "sensei_hud"
 
 # Where Django sends users after logging out
-LOGOUT_REDIRECT_URL = "today_schedule"
+LOGOUT_REDIRECT_URL = "sensei_welcome"

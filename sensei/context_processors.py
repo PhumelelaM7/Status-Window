@@ -1,6 +1,8 @@
-"""Template context for Penalty Zone banners across the HUD."""
+"""Template context for Penalty Zone banners and unlock state."""
 
 from .services import get_active_restriction
+from .unlocks import consume_unlock_announcements, unlock_progress, unlock_snapshot
+from .welcome import LOGIN_GUIDANCE, SIGNUP_GUIDANCE
 
 
 def penalty_zone(request):
@@ -13,4 +15,36 @@ def penalty_zone(request):
     return {
         "penalty_restriction": restriction,
         "penalty_zone_active": restriction is not None,
+    }
+
+
+def feature_unlocks(request):
+    """Expose unlock flags, progress, and one-time notices."""
+
+    user = getattr(request, "user", None)
+    empty = {
+        "unlocks": {
+            "step": 0,
+            "today": False,
+            "goals": False,
+            "focus": False,
+            "extras": False,
+            "status_basics": False,
+            "sensei": False,
+        },
+        "unlock_progress": None,
+        "unlock_notices": [],
+        "signup_guidance": SIGNUP_GUIDANCE,
+        "login_guidance": LOGIN_GUIDANCE,
+    }
+    if user is None or not user.is_authenticated:
+        return empty
+
+    notices = consume_unlock_announcements(user)
+    return {
+        "unlocks": unlock_snapshot(user),
+        "unlock_progress": unlock_progress(user),
+        "unlock_notices": notices,
+        "signup_guidance": SIGNUP_GUIDANCE,
+        "login_guidance": LOGIN_GUIDANCE,
     }

@@ -25,7 +25,7 @@ def signup(request):
             # them log in again immediately after signing up.
             login(request, user)
 
-            return redirect("today_schedule")
+            return redirect("sensei_hud")
     else:
         form = SignUpForm()
 

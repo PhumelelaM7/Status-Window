@@ -9,7 +9,6 @@ from datetime import timedelta, datetime
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from .models import Quest, DaySchedule
 from .forms import QuestForm
@@ -19,6 +18,13 @@ from .scheduling import (
     compute_streak,
     compute_progress,
 )
+from sensei.unlocks import (
+    FEATURE_EXTRAS,
+    FEATURE_FOCUS,
+    FEATURE_TODAY,
+    require_feature,
+)
+from sensei.welcome import welcome_context
 
 
 # Practical first-day pack for brand-new accounts. All three are
@@ -57,7 +63,6 @@ def mark_quest_complete(quest, user):
     return True
 
 
-@login_required
 def today_schedule(request, year=None, month=None, day=None):
     """Show all quests scheduled for a given day, in computed order.
 
@@ -66,7 +71,21 @@ def today_schedule(request, year=None, month=None, day=None):
     the date converter, letting us view any past or future day.
     Every query here is scoped to request.user so each account only
     ever sees and creates its own data.
+
+    Anonymous visitors hitting "/" meet Mitoshi's scripted welcome
+    instead of the login form. Dated boards still require login.
     """
+
+    if not request.user.is_authenticated:
+        if year is None and month is None and day is None:
+            return render(request, "sensei/welcome.html", welcome_context())
+        return redirect("sensei_welcome")
+
+    from sensei.unlocks import feature_unlocked, lock_message_for
+
+    if not feature_unlocked(request.user, FEATURE_TODAY):
+        messages.error(request, lock_message_for(FEATURE_TODAY))
+        return redirect("sensei_hud")
 
     # Work out which date this page is actually showing
     if year and month and day:
@@ -187,7 +206,7 @@ def today_schedule(request, year=None, month=None, day=None):
     return render(request, "quests/today.html", context)
 
 
-@login_required
+@require_feature(FEATURE_TODAY)
 def add_quest(request):
     """Show a form to add a new quest, and save it on submission.
 
@@ -224,7 +243,7 @@ def add_quest(request):
     return render(request, "quests/add_quest.html", {"form": form})
 
 
-@login_required
+@require_feature(FEATURE_TODAY)
 def clear_day(request):
     """Mark today cleared, but only if every enabled quest is done.
 
@@ -266,7 +285,7 @@ def clear_day(request):
     return redirect("today_schedule")
 
 
-@login_required
+@require_feature(FEATURE_TODAY)
 def toggle_quest_complete(request, quest_id):
     """Toggle a single quest's is_completed flag on or off.
 
@@ -301,7 +320,7 @@ def toggle_quest_complete(request, quest_id):
     return redirect("today_schedule")
 
 
-@login_required
+@require_feature(FEATURE_TODAY)
 def move_quest(request, quest_id, direction):
     """Move a quest one position up or down in its day's order.
 
@@ -347,7 +366,7 @@ def move_quest(request, quest_id, direction):
     return redirect("today_schedule")
 
 
-@login_required
+@require_feature(FEATURE_TODAY)
 def toggle_quest_enabled(request, quest_id):
     """Toggle a single quest's is_enabled flag on or off.
 
@@ -372,7 +391,7 @@ def toggle_quest_enabled(request, quest_id):
     return redirect("today_schedule")
 
 
-@login_required
+@require_feature(FEATURE_TODAY)
 def reschedule_quest(request, quest_id):
     """Move a single quest to a different date and/or start time.
 
@@ -431,7 +450,7 @@ def reschedule_quest(request, quest_id):
     )
 
 
-@login_required
+@require_feature(FEATURE_TODAY)
 def mark_quest_failed(request, quest_id):
     """Permanently mark a quest as failed.
 
@@ -452,7 +471,7 @@ def mark_quest_failed(request, quest_id):
     return JsonResponse({"status": "ok"})
 
 
-@login_required
+@require_feature(FEATURE_TODAY)
 def update_quest_notes(request, quest_id):
     """Save a quest's notes text.
 
@@ -478,7 +497,7 @@ def update_quest_notes(request, quest_id):
     return redirect("today_schedule")
 
 
-@login_required
+@require_feature(FEATURE_EXTRAS)
 def update_day_notes(request, year, month, day):
     """Save the general notes for a specific day.
 
@@ -509,7 +528,7 @@ def update_day_notes(request, year, month, day):
     return redirect("today_schedule")
 
 
-@login_required
+@require_feature(FEATURE_TODAY)
 def set_start_time(request, year, month, day):
     """Set a day's start time to one of a few quick preset values.
 
@@ -545,7 +564,7 @@ def set_start_time(request, year, month, day):
     return redirect("today_schedule")
 
 
-@login_required
+@require_feature(FEATURE_EXTRAS)
 def report_daily_quests(request):
     """Mark today's flagged daily quests complete in one step.
 
@@ -608,7 +627,7 @@ def _mark_today_started(user, start_time=None):
     return day_schedule
 
 
-@login_required
+@require_feature(FEATURE_TODAY)
 def quick_start_first_quest(request):
     """Create a brand-new user's first Essential quest and start today.
 
@@ -660,7 +679,7 @@ def quick_start_first_quest(request):
     return redirect("today_schedule")
 
 
-@login_required
+@require_feature(FEATURE_TODAY)
 def load_starter_quests(request):
     """Create three Essential starter quests for today and start the day.
 
@@ -699,7 +718,7 @@ def load_starter_quests(request):
     return redirect("today_schedule")
 
 
-@login_required
+@require_feature(FEATURE_TODAY)
 def start_my_day(request):
     """Commit to starting today, capturing the real current time.
 
@@ -725,7 +744,7 @@ def start_my_day(request):
     return redirect("today_schedule")
 
 
-@login_required
+@require_feature(FEATURE_TODAY)
 def unlink_quest_from_goal(request, quest_id):
     """Remove a quest's link to its goal, without deleting the quest.
 
@@ -748,7 +767,7 @@ def unlink_quest_from_goal(request, quest_id):
     return redirect("today_schedule")
 
 
-@login_required
+@require_feature(FEATURE_FOCUS)
 def focus_quest(request, quest_id):
     """Show a distraction-free focus screen for a single quest.
 

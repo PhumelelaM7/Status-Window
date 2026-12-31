@@ -16,6 +16,7 @@ from goals.models import Goal
 from quests.models import Quest
 from sensei.client import complete, fallback_payload, turns_remaining
 from sensei.models import GoalJudgment, RestrictionState, SenseiMessage
+from sensei.unlocks import grant_full_unlock
 from sensei.services import (
     SenseiValidationError,
     award_progress,
@@ -264,6 +265,7 @@ class SenseiProgressionTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user("rankuser", password="test-pass-123")
         self.client.login(username="rankuser", password="test-pass-123")
+        grant_full_unlock(self.user)
 
     def test_level_and_rank_formulas(self):
         self.assertEqual(level_for_xp(0), 1)

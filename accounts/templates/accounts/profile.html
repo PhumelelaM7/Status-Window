@@ -29,6 +29,7 @@
         <p class="points-value">{{ profile.points }}</p>
     </div>
 
+    {% if unlocks.extras %}
     <div class="rank-strip">
         <div>
             <p class="status-label">RANK</p>
@@ -43,8 +44,12 @@
             <p class="rank-value">{{ profile.xp }}</p>
         </div>
     </div>
+    {% else %}
+    <p class="sensei-help">[ LOCKED ] Submit a judgment to Mitoshi to open full Status rank.</p>
+    {% endif %}
 </div>
 
+{% if unlocks.extras %}
 <div class="stat-grid">
     <div class="stat-tile">
         <p class="stat-value">{{ quests_completed }}</p>
@@ -92,6 +97,7 @@
     {% endfor %}
 {% else %}
     <p class="category-empty">No active goals yet.</p>
+{% endif %}
 {% endif %}
 
 <form method="post" class="display-name-form">

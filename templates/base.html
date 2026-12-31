@@ -36,6 +36,12 @@
             </a>
         {% endif %}
 
+        {% if unlock_notices %}
+            {% for notice in unlock_notices %}
+                <p class="flash-message unlock-notice">{{ notice }}</p>
+            {% endfor %}
+        {% endif %}
+
         {% block content %}
         {% endblock %}
     </div>
@@ -46,20 +52,24 @@
         <nav class="bottom-nav" aria-label="Primary">
             <div class="bottom-nav-inner">
                 <a href="{% url 'today_schedule' %}"
-                   class="{% if url_name == 'today_schedule' or url_name == 'today_schedule_dated' or url_name == 'add_quest' %}active{% endif %}">
+                   class="{% if url_name == 'today_schedule' or url_name == 'today_schedule_dated' or url_name == 'add_quest' %}active{% endif %}{% if not unlocks.today %} locked{% endif %}"
+                   {% if not unlocks.today %}aria-disabled="true"{% endif %}>
                     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
                         <rect x="4" y="5" width="16" height="15" rx="1.5"></rect>
                         <path d="M8 3v4M16 3v4M4 10h16"></path>
                     </svg>
                     TODAY
+                    {% if not unlocks.today %}<span class="nav-lock">LOCK</span>{% endif %}
                 </a>
                 <a href="{% url 'goal_list' %}"
-                   class="{% if url_name == 'goal_list' or url_name == 'add_goal' or url_name == 'goal_detail' %}active{% endif %}">
+                   class="{% if url_name == 'goal_list' or url_name == 'add_goal' or url_name == 'goal_detail' %}active{% endif %}{% if not unlocks.goals %} locked{% endif %}"
+                   {% if not unlocks.goals %}aria-disabled="true"{% endif %}>
                     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
                         <circle cx="12" cy="12" r="8"></circle>
                         <circle cx="12" cy="12" r="3"></circle>
                     </svg>
                     GOALS
+                    {% if not unlocks.goals %}<span class="nav-lock">LOCK</span>{% endif %}
                 </a>
                 <a href="{% url 'sensei_hud' %}"
                    class="{% if url_name == 'sensei_hud' %}active{% endif %}">

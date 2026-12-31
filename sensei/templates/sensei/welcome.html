@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Mitoshi — Status Window{% endblock %}
+
+{% block body_class %}auth-body{% endblock %}
+
+{% block content %}
+    <!-- Logged-out welcome: live Mitoshi chat plus always-visible auth actions. -->
+    {% if messages %}
+        {% for message in messages %}
+            <p class="flash-message">{{ message }}</p>
+        {% endfor %}
+    {% endif %}
+
+    <div class="hud-frame awakening-card system-card welcome-card">
+        <span class="hud-corners" aria-hidden="true"></span>
+        <p class="hud-title">[ SYSTEM ]</p>
+        <div class="auth-rule"></div>
+        <div class="mitoshi-avatar">
+            <img src="{% static 'img/mitoshi-portrait.jpg' %}"
+                 alt="Mitoshi Sensei">
+        </div>
+        <p class="mitoshi-name">MITOSHI SENSEI</p>
+
+        <div class="welcome-dialogue">
+            {% for line in welcome_dialogue %}
+                <p class="welcome-line {% if line.speaker == 'SYSTEM' %}system{% else %}mitoshi{% endif %}">
+                    {% if line.speaker == "SYSTEM" %}
+                        {{ line.text }}
+                    {% else %}
+                        <span class="welcome-speaker">MITOSHI</span>
+                        {{ line.text }}
+                    {% endif %}
+                </p>
+            {% endfor %}
+        </div>
+
+        <div class="sensei-thread welcome-thread" id="anon-sensei-thread">
+            {% for message in anon_thread %}
+                <div class="sensei-bubble {{ message.role }}">
+                    <p class="sensei-role">{{ message.role|upper }}</p>
+                    <p>{{ message.content }}</p>
+                </div>
+            {% endfor %}
+        </div>
+
+        <form method="post" action="{% url 'sensei_welcome_chat' %}" class="sensei-chat-form">
+            {% csrf_token %}
+            <label for="anon-sensei-message">SPEAK WITH MITOSHI</label>
+            <textarea id="anon-sensei-message" name="message" rows="3"
+                      maxlength="280"
+                      placeholder="Ask what this System is..." required></textarea>
+            <button type="submit">[ SPEAK ]</button>
+        </form>
+        {% if anon_turns_remaining is not None %}
+            <p class="sensei-turns">VISITOR COUNSEL LEFT <strong>{{ anon_turns_remaining }}</strong></p>
+        {% endif %}
+
+        <a class="begin-btn welcome-register" href="{% url 'signup' %}">[ REGISTER ]</a>
+        <p class="auth-switch">
+            <a href="{% url 'login' %}">[ I HAVE AN ACCOUNT ]</a>
+        </p>
+    </div>
+{% endblock %}

@@ -21,6 +21,13 @@ from .services import (
     judge_target,
     status_payload,
 )
+from .anonymous import (
+    anonymous_thread,
+    anonymous_turns_remaining,
+    chat_anonymous,
+)
+from .unlocks import evaluate_unlocks, unlock_progress
+from .welcome import welcome_context
 
 
 def _wants_json(request):
@@ -50,6 +57,53 @@ def _read_payload(request):
     return request.POST.dict()
 
 
+@require_GET
+def sensei_welcome(request):
+    """Logged-out Mitoshi welcome with live chat and register actions."""
+
+    if request.user.is_authenticated:
+        return redirect("sensei_hud")
+    return render(
+        request,
+        "sensei/welcome.html",
+        welcome_context(
+            thread=anonymous_thread(request),
+            turns_remaining=anonymous_turns_remaining(request),
+        ),
+    )
+
+
+@require_POST
+def sensei_welcome_chat(request):
+    """Anonymous chat. CSRF stays on. Caps and fallback stay deterministic."""
+
+    if request.user.is_authenticated:
+        return redirect("sensei_hud")
+
+    try:
+        payload = _read_payload(request)
+        chat_anonymous(
+            request,
+            payload.get("message") or payload.get("content") or "",
+        )
+    except SenseiValidationError as exc:
+        if _wants_json(request):
+            return JsonResponse({"error": str(exc)}, status=400)
+        messages.error(request, str(exc))
+        return redirect("sensei_welcome")
+
+    if _wants_json(request):
+        return JsonResponse(
+            {
+                "reply": anonymous_thread(request)[-1]["content"]
+                if anonymous_thread(request)
+                else "",
+                "turns_remaining": anonymous_turns_remaining(request),
+            }
+        )
+    return redirect("sensei_welcome")
+
+
 @login_required
 @require_GET
 def sensei_hud(request):
@@ -57,6 +111,7 @@ def sensei_hud(request):
 
     restriction = get_active_restriction(request.user)
     profile = request.user.profile
+    evaluate_unlocks(request.user)
     thread = SenseiMessage.objects.filter(user=request.user).order_by("created_at", "id")
     quests = Quest.objects.filter(user=request.user).order_by("-scheduled_date", "order")[:40]
     goals = Goal.objects.filter(user=request.user, is_active=True).order_by("title")
@@ -74,6 +129,7 @@ def sensei_hud(request):
             "restriction": restriction,
             "turns_remaining": turns_remaining(request.user),
             "latest_judgment": latest_judgment,
+            "unlock_progress": unlock_progress(request.user),
         },
     )
 

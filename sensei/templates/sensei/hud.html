@@ -10,6 +10,21 @@
     {% endfor %}
 {% endif %}
 
+{% if unlock_progress.show_awakening %}
+<div class="hud-frame awakening-card system-card">
+    <span class="hud-corners" aria-hidden="true"></span>
+    <p class="hud-title">[ SYSTEM AWAKENING ]</p>
+    <div class="auth-rule"></div>
+    <div class="mitoshi-avatar">
+        {% load static %}
+        <img src="{% static 'img/mitoshi-portrait.jpg' %}"
+             alt="Mitoshi Sensei">
+    </div>
+    <p class="mitoshi-name">MITOSHI SENSEI</p>
+    <p class="mitoshi-line">I am Mitoshi. Speak with me to open the rest of the System.</p>
+</div>
+{% endif %}
+
 <div class="hud-frame sensei-hero">
     <span class="hud-corners" aria-hidden="true"></span>
     <p class="hud-title">[ MITOSHI SENSEI ]</p>
@@ -29,6 +44,28 @@
         </div>
     </div>
 </div>
+
+{% if unlock_progress %}
+<div class="hud-frame unlock-progress">
+    <span class="hud-corners" aria-hidden="true"></span>
+    <p class="hud-title">[ UNLOCK PATH ]</p>
+    <div class="auth-rule"></div>
+    <ol class="unlock-steps">
+        {% for row in unlock_progress.rows %}
+            <li class="{% if row.unlocked %}unlocked{% else %}locked{% endif %}{% if row.current %} current{% endif %}">
+                <span class="unlock-step-label">{{ row.label }}</span>
+                <span class="unlock-step-state">
+                    {% if row.unlocked %}OPEN{% else %}LOCKED{% endif %}
+                </span>
+                {% if not row.unlocked %}
+                    <span class="unlock-step-need">{{ row.requirement }}</span>
+                {% endif %}
+            </li>
+        {% endfor %}
+    </ol>
+    <p class="sensei-help">{{ unlock_progress.next_hint }}</p>
+</div>
+{% endif %}
 
 {% if restriction %}
 <div class="hud-frame penalty-panel">

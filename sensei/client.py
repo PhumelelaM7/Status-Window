@@ -79,8 +79,9 @@ def turns_remaining(user):
 def fallback_payload(kind="chat", user_text="", reason="offline"):
     """Deterministic Mitoshi JSON used whenever Groq cannot answer.
 
-    kind is "chat", "judge", or "capped". The reply stays in
-    character so the HUD never shows a raw stack trace.
+    kind is "chat", "judge", "capped", "anonymous", or
+    "anonymous_capped". The reply stays in character so the HUD
+    never shows a raw stack trace.
     """
 
     text = (user_text or "").strip()
@@ -94,6 +95,32 @@ def fallback_payload(kind="chat", user_text="", reason="offline"):
             "judgment_verdict": None,
             "confidence": 1.0,
             "reason": "Daily Sensei turn limit reached.",
+        }
+
+    if kind == "anonymous_capped":
+        return {
+            "reply": (
+                "Your visitor counsel is spent, hunter. "
+                "Register to continue training with me."
+            ),
+            "proposed_actions": [],
+            "judgment_verdict": None,
+            "confidence": 1.0,
+            "reason": "Anonymous Sensei cap reached.",
+        }
+
+    if kind == "anonymous":
+        snippet = text[:80] if text else "your training"
+        return {
+            "reply": (
+                f"I hear you, hunter. {snippet} is noted. "
+                "Status Window turns the day into daily quests, goals, "
+                "focus, and rank E to S. Register to begin."
+            ),
+            "proposed_actions": [],
+            "judgment_verdict": None,
+            "confidence": 0.55,
+            "reason": f"Deterministic anonymous fallback ({reason}).",
         }
 
     if kind == "judge":
@@ -183,7 +210,7 @@ def _extract_content(response_body):
     return content
 
 
-def call_groq(messages):
+def call_groq(messages, max_tokens=None):
     """POST messages to Groq and return the assistant content string.
 
     Raises on missing key, HTTP errors, timeouts, and malformed
@@ -200,6 +227,8 @@ def call_groq(messages):
         "temperature": 0.3,
         "response_format": {"type": "json_object"},
     }
+    if max_tokens:
+        payload["max_tokens"] = int(max_tokens)
     request = urllib.request.Request(
         GROQ_CHAT_URL,
         data=json.dumps(payload).encode("utf-8"),
@@ -212,6 +241,26 @@ def call_groq(messages):
     with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
         body = response.read().decode("utf-8")
     return _extract_content(body)
+
+
+def signed_in_max_tokens():
+    """Short signed-in replies keep the HUD phone-friendly."""
+
+    raw = getattr(settings, "SENSEI_CHAT_MAX_TOKENS", 280)
+    try:
+        return max(32, int(raw))
+    except (TypeError, ValueError):
+        return 280
+
+
+def anonymous_max_tokens():
+    """Anonymous replies stay shorter to limit Groq cost."""
+
+    raw = getattr(settings, "SENSEI_ANON_MAX_TOKENS", 160)
+    try:
+        return max(32, int(raw))
+    except (TypeError, ValueError):
+        return 160
 
 
 def complete(user, messages, user_text="", kind="chat"):
@@ -231,7 +280,7 @@ def complete(user, messages, user_text="", kind="chat"):
         )
 
     try:
-        return call_groq(messages)
+        return call_groq(messages, max_tokens=signed_in_max_tokens())
     except urllib.error.HTTPError as exc:
         reason = "rate-limited" if exc.code == 429 else f"http-{exc.code}"
         return json.dumps(
@@ -240,4 +289,29 @@ def complete(user, messages, user_text="", kind="chat"):
     except (urllib.error.URLError, TimeoutError, ValueError, RuntimeError, OSError):
         return json.dumps(
             fallback_payload(kind=kind, user_text=user_text, reason="error")
+        )
+
+
+def complete_anonymous(messages, user_text=""):
+    """Anonymous Groq call with a short token cap and in-character fallback.
+
+    Caps are enforced by the caller before this runs. The returned
+    string is still untrusted and must be parsed before display.
+    """
+
+    if not groq_api_key():
+        return json.dumps(
+            fallback_payload(kind="anonymous", user_text=user_text, reason="no-api-key")
+        )
+
+    try:
+        return call_groq(messages, max_tokens=anonymous_max_tokens())
+    except urllib.error.HTTPError as exc:
+        reason = "rate-limited" if exc.code == 429 else f"http-{exc.code}"
+        return json.dumps(
+            fallback_payload(kind="anonymous", user_text=user_text, reason=reason)
+        )
+    except (urllib.error.URLError, TimeoutError, ValueError, RuntimeError, OSError):
+        return json.dumps(
+            fallback_payload(kind="anonymous", user_text=user_text, reason="error")
         )
