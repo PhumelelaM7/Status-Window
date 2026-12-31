@@ -2,6 +2,11 @@
 // quest's scheduled end time has passed. If one has, it shows a
 // custom-styled modal asking the user to reschedule or mark it
 // failed, instead of the browser's plain confirm() dialog.
+//
+// End times are full local datetimes (data-end-at), not bare
+// HH:MM strings. A quest that runs 23:00–01:00 ends at 01:00 the
+// next calendar day; comparing clock labels alone would treat
+// 01:00 as already past at 23:30.
 
 document.addEventListener("DOMContentLoaded", function () {
     // Track which quest IDs we've already prompted about this page
@@ -19,17 +24,63 @@ document.addEventListener("DOMContentLoaded", function () {
     // the button click handlers know which quest to act on
     let currentQuestId = null;
 
+    function parseClock(label) {
+        const parts = String(label || "").split(":");
+        return {
+            hours: Number(parts[0]),
+            minutes: Number(parts[1]),
+        };
+    }
+
+    function questEndDate(panel) {
+        // Prefer the server-built instant so the browser uses the
+        // same Africa/Johannesburg end the rest of the app uses.
+        const endAt = panel.dataset.endAt;
+        if (endAt) {
+            const parsed = new Date(endAt);
+            if (!Number.isNaN(parsed.getTime())) {
+                return parsed;
+            }
+        }
+
+        // Fallback if an older card is missing data-end-at: rebuild
+        // the end from the quest date and clock times, rolling the
+        // end forward a day when the block wraps past midnight.
+        const scheduledDate = panel.dataset.scheduledDate;
+        const startTime = panel.dataset.startTime;
+        const endTime = panel.dataset.endTime;
+        if (!scheduledDate || !startTime || !endTime) {
+            return null;
+        }
+
+        const dateParts = scheduledDate.split("-").map(Number);
+        const start = parseClock(startTime);
+        const end = parseClock(endTime);
+        const endDate = new Date(
+            dateParts[0],
+            dateParts[1] - 1,
+            dateParts[2],
+            end.hours,
+            end.minutes,
+            0,
+            0
+        );
+
+        const startMinutes = start.hours * 60 + start.minutes;
+        const endMinutes = end.hours * 60 + end.minutes;
+        if (endMinutes <= startMinutes) {
+            endDate.setDate(endDate.getDate() + 1);
+        }
+
+        return endDate;
+    }
+
     function checkOverdueQuests() {
         const now = new Date();
-        const nowHours = String(now.getHours()).padStart(2, "0");
-        const nowMinutes = String(now.getMinutes()).padStart(2, "0");
-        const nowLabel = nowHours + ":" + nowMinutes;
-
         const panels = document.querySelectorAll(".timeline-panel");
 
         panels.forEach(function (panel) {
             const questId = panel.dataset.questId;
-            const endTime = panel.dataset.endTime;
             const isCompleted = panel.dataset.isCompleted === "true";
             const isFailed = panel.dataset.isFailed === "true";
 
@@ -37,7 +88,8 @@ document.addEventListener("DOMContentLoaded", function () {
                 return;
             }
 
-            if (endTime < nowLabel) {
+            const endAt = questEndDate(panel);
+            if (endAt && endAt < now) {
                 alreadyPrompted.add(questId);
                 showOverdueModal(panel, questId);
             }
