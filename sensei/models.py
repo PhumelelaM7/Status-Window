@@ -246,6 +246,77 @@ class MindTrainingCompletion(models.Model):
         return f"{self.user} {self.drill_key} {self.date} {self.score}/{self.score_max}"
 
 
+class ThothAudience(models.Model):
+    """One audience with Thoth after a hunter completes a goal.
+
+    Django writes every field. Groq may supply the verdict text,
+    but rewards, rank, and Penalty Zone changes stay deterministic.
+    One row per goal keeps a second completion toggle from granting
+    another audience.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="thoth_audiences",
+    )
+    goal = models.ForeignKey(
+        Goal,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="thoth_audiences",
+    )
+    goal_title = models.CharField(max_length=200)
+    created_at = models.DateTimeField(auto_now_add=True)
+    verdict = models.TextField()
+    title_granted = models.CharField(max_length=80)
+    xp_awarded = models.IntegerField(default=0)
+    rank_before = models.CharField(max_length=1)
+    rank_after = models.CharField(max_length=1)
+    penalty_lifted = models.BooleanField(default=False)
+    seen = models.BooleanField(default=False)
+    persona_version = models.CharField(max_length=32, default="thoth-v1")
+    quests_kept = models.PositiveIntegerField(default=0)
+    quests_missed = models.PositiveIntegerField(default=0)
+    days_taken = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["goal"],
+                condition=models.Q(goal__isnull=False),
+                name="unique_thoth_audience_per_goal",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.user} audience for {self.goal_title}"
+
+    def rank_line(self):
+        """Decree copy for rank, using the stored before and after values."""
+
+        if self.rank_before == self.rank_after:
+            return f"Rank: {self.rank_before} (holds)"
+        return f"Rank: {self.rank_before} to {self.rank_after}"
+
+    def xp_line(self):
+        """Decree copy for XP, or the early Penalty Zone lift."""
+
+        if self.penalty_lifted:
+            return "Penalty Zone lifted"
+        return f"+{self.xp_awarded} XP"
+
+    def verdict_snippet(self, limit=90):
+        """Short verdict text for the Hall of Thoth list."""
+
+        text = (self.verdict or "").strip()
+        if len(text) <= limit:
+            return text
+        return text[: limit - 1].rstrip() + "..."
+
+
 class AnonymousCounselTurn(models.Model):
     """One logged-out Mitoshi message, used only for IP daily caps.
 

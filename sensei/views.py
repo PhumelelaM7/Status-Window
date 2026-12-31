@@ -40,6 +40,8 @@ from .unlocks import (
     unlock_progress,
 )
 from .intro import should_show_intro
+from .models import ThothAudience
+from .thoth import MITOSHI_HANDOFF, hall_unlocked, mark_audience_seen
 from .welcome import welcome_context
 
 
@@ -248,6 +250,60 @@ def sensei_recover(request):
 
     messages.success(request, "Recovery Quest complete. The Penalty Zone is closed.")
     return redirect("sensei_hud")
+
+
+@login_required
+@require_GET
+def thoth_audience(request, audience_id):
+    """Show one audience. Other hunters receive 404, never a redirect."""
+
+    audience = ThothAudience.objects.filter(
+        id=audience_id, user=request.user
+    ).first()
+    if audience is None:
+        from django.http import Http404
+
+        raise Http404("Audience not found.")
+    return render(
+        request,
+        "sensei/thoth_audience.html",
+        {
+            "audience": audience,
+            "mitoshi_handoff": MITOSHI_HANDOFF,
+            "play_entrance": not audience.seen,
+        },
+    )
+
+
+@login_required
+@require_POST
+def thoth_accept(request, audience_id):
+    """Mark the decree accepted and return the hunter to Mitoshi."""
+
+    audience = ThothAudience.objects.filter(
+        id=audience_id, user=request.user
+    ).first()
+    if audience is None:
+        from django.http import Http404
+
+        raise Http404("Audience not found.")
+    mark_audience_seen(audience)
+    return redirect("sensei_hud")
+
+
+@login_required
+@require_GET
+def thoth_hall(request):
+    """List every audience this hunter has stood for."""
+
+    if not hall_unlocked(request.user):
+        return redirect("sensei_hud")
+    audiences = ThothAudience.objects.filter(user=request.user)
+    return render(
+        request,
+        "sensei/thoth_hall.html",
+        {"audiences": audiences},
+    )
 
 
 def _mind_training_locked_response(request):

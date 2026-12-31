@@ -225,7 +225,16 @@ def unlock_snapshot(user):
         "extras": state.step >= STEP_EXTRAS,
         "status_basics": True,
         "sensei": True,
+        "hall_of_thoth": _hall_of_thoth_open(user),
     }
+
+
+def _hall_of_thoth_open(user):
+    """Hall of Thoth appears after the first audience. Grandfathered hunters wait too."""
+
+    from .models import ThothAudience
+
+    return ThothAudience.objects.filter(user=user).exists()
 
 
 def append_next_step_guidance(user, reply):

@@ -539,5 +539,58 @@
         document.addEventListener("sw:welcome-shown", function () {
             document.querySelectorAll("[data-typewriter]").forEach(runTypewriter);
         });
+
+        runThothAudience();
     });
+
+    function revealThoth(root) {
+        root.classList.remove("thoth-armed", "thoth-dimmed");
+        root.classList.add("thoth-revealed", "thoth-halo-pulse");
+        root.querySelectorAll("[data-decree-row]").forEach(function (row) {
+            row.classList.add("thoth-row-in");
+        });
+    }
+
+    function runThothAudience() {
+        var root = document.querySelector("[data-thoth-audience]");
+        if (!root) {
+            return;
+        }
+        var play = root.getAttribute("data-play-entrance") === "1";
+        if (!play || reduceMotion) {
+            revealThoth(root);
+            return;
+        }
+
+        var rows = Array.prototype.slice.call(root.querySelectorAll("[data-decree-row]"));
+        root.classList.add("thoth-dimmed");
+        window.setTimeout(function () {
+            root.classList.add("thoth-phase-strike");
+        }, 420);
+        window.setTimeout(function () {
+            root.classList.add("thoth-phase-open");
+        }, 640);
+        window.setTimeout(function () {
+            root.classList.remove("thoth-armed", "thoth-dimmed");
+            root.classList.add("thoth-phase-ready");
+            root.classList.add("thoth-show-handoff");
+        }, 1100);
+        window.setTimeout(function () {
+            root.classList.add("thoth-show-portrait", "thoth-halo-pulse");
+        }, 1900);
+        window.setTimeout(function () {
+            root.classList.add("thoth-show-verdict");
+        }, 2800);
+        window.setTimeout(function () {
+            root.classList.add("thoth-show-decree");
+        }, 3400);
+        rows.forEach(function (row, index) {
+            window.setTimeout(function () {
+                row.classList.add("thoth-row-in", "thoth-flash");
+            }, 3600 + (index * 480));
+        });
+        window.setTimeout(function () {
+            root.classList.add("thoth-show-accept", "thoth-revealed");
+        }, 3600 + (rows.length * 480) + 200);
+    }
 })();

@@ -78,11 +78,14 @@ def profile(request):
     ).order_by("end_date", "title")
 
     display_name = user_profile.display_name or request.user.username
+    from sensei.thoth import hall_unlocked, latest_title
 
     context = {
         "profile": user_profile,
         "form": form,
         "display_name": display_name,
+        "hunter_title": latest_title(request.user),
+        "hall_of_thoth": hall_unlocked(request.user),
         "quests_completed": quests_completed,
         "goals_completed": goals_completed,
         "days_cleared": days_cleared,

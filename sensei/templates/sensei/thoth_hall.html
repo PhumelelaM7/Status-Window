@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Hall of Thoth | Status Window{% endblock %}
+
+{% block content %}
+<div class="hud-frame thoth-hall-frame">
+    <span class="hud-corners" aria-hidden="true"></span>
+    <p class="hud-title">[ HALL OF THOTH ]</p>
+    <div class="auth-rule"></div>
+    <div class="thoth-hall-hero">
+        <img src="{% static 'img/thoth-portrait-160.jpg' %}"
+             width="72"
+             height="72"
+             alt="Thoth">
+        <p>The scales remember every completed goal.</p>
+    </div>
+</div>
+
+{% if audiences %}
+    {% for audience in audiences %}
+        <a class="thoth-hall-row" href="{% url 'thoth_audience' audience.id %}">
+            <p class="thoth-hall-date">{{ audience.created_at|date:"M j, Y" }}</p>
+            <h2>{{ audience.goal_title }}</h2>
+            <p class="thoth-hall-title">{{ audience.title_granted }}</p>
+            <p class="thoth-hall-meta">{{ audience.xp_line }} · {{ audience.rank_line }}</p>
+            <p class="thoth-hall-snippet">{{ audience.verdict_snippet }}</p>
+        </a>
+    {% endfor %}
+{% else %}
+    <p class="category-empty">No audiences recorded yet.</p>
+{% endif %}
+
+<p><a class="page-back" href="{% url 'profile' %}">Back to Status</a></p>
+{% endblock %}
