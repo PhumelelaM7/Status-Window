@@ -1499,6 +1499,30 @@ button.action-btn-report {
     box-shadow: 0 0 14px var(--gold-glow);
 }
 
+.return-notice-row {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    margin: 10px 0 12px;
+}
+
+.return-portrait {
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.return-stats {
+    margin: 0 0 6px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+}
+
+.return-dismiss {
+    width: 100%;
+}
+
 .unlock-steps {
     list-style: none;
     margin: 0 0 10px;
