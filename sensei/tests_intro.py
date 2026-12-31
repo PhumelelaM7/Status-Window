@@ -1,5 +1,7 @@
 """Tests for the first-visit System notification sequence."""
 
+from pathlib import Path
+
 from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
@@ -37,6 +39,8 @@ class SystemIntroVisitTests(TestCase):
         self.assertContains(response, "intro-strike-glyphs")
         self.assertContains(response, "[ YES ]")
         self.assertContains(response, "[ NO ]")
+        self.assertContains(response, 'class="intro-choice intro-yes"')
+        self.assertContains(response, 'class="intro-choice intro-no"')
         self.assertContains(response, "skip")
         self.assertContains(response, "intro-hunter")
         self.assertContains(response, "intro-check-mark")
@@ -114,6 +118,19 @@ class SystemIntroVisitTests(TestCase):
         self.assertNotContains(forced, 'id="system-intro"')
         signup = self.client.get(reverse("signup"))
         self.assertNotContains(signup, 'id="system-intro"')
+
+    def test_yes_is_the_red_pill_and_no_is_the_muted_blue_pill(self):
+        css = Path(__file__).resolve().parents[1] / "static" / "css" / "style.css"
+        text = css.read_text()
+        self.assertIn("border-color: #FF3B3B;", text)
+        self.assertIn("background: rgba(255, 40, 60, 0.18);", text)
+        self.assertIn("0 0 10px #FF3B3B,", text)
+        self.assertIn("0 0 28px rgba(255, 59, 59, 0.55),", text)
+        self.assertIn("0 0 56px rgba(200, 0, 40, 0.3);", text)
+        self.assertIn("animation: intro-yes-pulse 1.6s ease-in-out infinite;", text)
+        self.assertIn("border-color: rgba(80, 140, 220, 0.5);", text)
+        self.assertIn("color: rgba(150, 190, 230, 0.7);", text)
+        self.assertIn(".intro-yes,\n    .system-intro.intro-flicker .intro-inner,", text)
 
     def test_intro_copy_constants_avoid_dash_punctuation(self):
         for line in (INTRO_QUEST, INTRO_QUALIFIED, INTRO_ACCEPT, INTRO_CLOSE, INTRO_HEADER):
