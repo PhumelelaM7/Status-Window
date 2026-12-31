@@ -6,3 +6,8 @@ class SenseiConfig(AppConfig):
 
     default_auto_field = "django.db.models.BigAutoField"
     name = "sensei"
+
+    def ready(self):
+        from .returning import connect_return_notice_signals
+
+        connect_return_notice_signals()

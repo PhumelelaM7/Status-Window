@@ -114,8 +114,8 @@ def fallback_payload(kind="chat", user_text="", reason="offline"):
         return {
             "reply": (
                 f"I hear you, hunter. {snippet} is noted. "
-                "Status Window turns the day into daily quests, goals, "
-                "focus, and rank E to S. Register to begin."
+                "This is the Status Window, a cultivation mechanism. "
+                "Use it to forge consistency in all things. Register to begin."
             ),
             "proposed_actions": [],
             "judgment_verdict": None,

@@ -10,4 +10,6 @@ urlpatterns = [
     path("judge/", views.sensei_judge, name="sensei_judge"),
     path("status/", views.sensei_status, name="sensei_status"),
     path("recover/", views.sensei_recover, name="sensei_recover"),
+    path("mind/complete/", views.sensei_mind_complete, name="sensei_mind_complete"),
+    path("mind/quest/", views.sensei_mind_quest, name="sensei_mind_quest"),
 ]

@@ -1499,6 +1499,30 @@ button.action-btn-report {
     box-shadow: 0 0 14px var(--gold-glow);
 }
 
+.return-notice-row {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    margin: 10px 0 12px;
+}
+
+.return-portrait {
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.return-stats {
+    margin: 0 0 6px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+}
+
+.return-dismiss {
+    width: 100%;
+}
+
 .unlock-steps {
     list-style: none;
     margin: 0 0 10px;
@@ -1566,10 +1590,29 @@ button.action-btn-report {
 }
 
 .welcome-register {
-    display: inline-block;
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
     text-align: center;
     text-decoration: none;
-    margin-top: 6px;
+    margin-top: 14px;
+    min-height: 48px;
+    padding: 12px 18px;
+    background: linear-gradient(180deg, #1a6f8c, #0e4d66);
+    color: var(--text);
+    border: 1px solid var(--cyan);
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    box-shadow: 0 0 14px rgba(79, 216, 255, 0.28);
+}
+
+.welcome-register:hover {
+    color: var(--text);
+    background: linear-gradient(180deg, #2186a8, #14607c);
+    box-shadow: 0 0 18px rgba(79, 216, 255, 0.45);
 }
 
 .welcome-thread {
@@ -1603,6 +1646,355 @@ button.action-btn-report {
     margin: 0 0 4px;
     color: var(--muted);
     font-size: 0.92rem;
+}
+
+.mind-training-panel .mind-kicker {
+    margin: 0 0 6px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    color: var(--gold);
+}
+
+.mind-drill-title {
+    margin: 0 0 8px;
+    font-family: var(--font-display);
+    font-size: 0.92rem;
+    letter-spacing: 0.1em;
+    color: var(--cyan);
+}
+
+.mind-lock,
+.mind-score,
+.mind-check {
+    margin: 0 0 10px;
+    color: var(--text);
+}
+
+.mind-lock {
+    color: var(--gold);
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+}
+
+.mind-prompts,
+.mind-steps {
+    margin: 0 0 12px;
+    padding-left: 1.2rem;
+    color: var(--text);
+}
+
+.mind-prompts li,
+.mind-steps li {
+    margin-bottom: 6px;
+}
+
+.mind-complete-form,
+.mind-quest-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.mind-quest-form .btn-ghost {
+    width: 100%;
+}
+
+/* ===== System boot and selection motion ===== */
+
+.system-boot {
+    animation: boot-in 0.42s ease-out both;
+}
+
+.system-boot::before,
+.system-boot::after,
+.system-boot .hud-corners::before,
+.system-boot .hud-corners::after {
+    animation: bracket-draw 0.38s ease-out both;
+}
+
+.scanline {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 28%;
+    pointer-events: none;
+    background: linear-gradient(
+        180deg,
+        transparent,
+        rgba(79, 216, 255, 0.16),
+        transparent
+    );
+    opacity: 0;
+    animation: scan-sweep 0.7s ease-in-out 0.18s both;
+}
+
+.system-alert {
+    animation: alert-flicker 0.55s steps(2, end) 0.28s both;
+}
+
+.boot-portrait {
+    animation: portrait-in 0.45s ease-out 0.32s both;
+}
+
+.mitoshi-avatar.glow-ring,
+.glow-ring {
+    position: relative;
+    overflow: visible;
+}
+
+.glow-ring::after {
+    content: "";
+    position: absolute;
+    inset: -7px;
+    border-radius: 50%;
+    border: 2px solid var(--cyan);
+    opacity: 0.28;
+    pointer-events: none;
+    animation: glow-ring 2.6s ease-in-out 0.8s infinite;
+}
+
+.auth-portrait-wrap {
+    display: inline-flex;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.auth-portrait-wrap img {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1px solid var(--cyan);
+}
+
+.typewriter-running::after {
+    content: "";
+    display: inline-block;
+    width: 0.45em;
+    height: 0.9em;
+    margin-left: 2px;
+    background: var(--cyan);
+    opacity: 0.8;
+    vertical-align: text-bottom;
+    animation: caret-blink 0.7s steps(1, end) infinite;
+}
+
+.boot-stagger {
+    animation: rise-in 0.32s ease-out both;
+}
+
+.boot-delay-1 { animation-delay: 1.45s; }
+.boot-delay-2 { animation-delay: 1.62s; }
+.boot-delay-3 { animation-delay: 1.78s; }
+
+.register-idle {
+    animation:
+        rise-in 0.32s ease-out 1.62s both,
+        register-glow 2.2s ease-in-out 2.05s infinite;
+}
+
+.panel-rise {
+    animation: rise-in 0.34s ease-out both;
+    animation-delay: var(--rise-delay, 0ms);
+}
+
+.sensei-bubble.assistant {
+    animation: fade-in 0.28s ease-out both;
+}
+
+button,
+.btn,
+.welcome-register,
+.action-btn,
+.bottom-nav a {
+    transition: transform 0.12s ease, opacity 0.12s ease, box-shadow 0.16s ease;
+}
+
+button:active,
+.btn:active,
+.welcome-register:active,
+.action-btn:active {
+    transform: scale(0.97);
+}
+
+button:active,
+.welcome-register:active {
+    box-shadow: 0 0 22px rgba(79, 216, 255, 0.7);
+}
+
+@media (hover: hover) {
+    button:hover,
+    .btn:hover,
+    .welcome-register:hover {
+        box-shadow: 0 0 20px rgba(79, 216, 255, 0.5);
+    }
+}
+
+input,
+textarea,
+select {
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.bottom-nav a {
+    position: relative;
+}
+
+.bottom-nav a.active::after {
+    content: "";
+    position: absolute;
+    left: 22%;
+    right: 22%;
+    bottom: 6px;
+    height: 2px;
+    background: var(--cyan);
+    transform-origin: center;
+    animation: nav-underline 0.28s ease-out both;
+}
+
+.bottom-nav a.nav-tap .nav-icon {
+    animation: icon-pop 0.18s ease-out;
+}
+
+.quest-check.check-burst {
+    animation: check-pop 0.45s ease-out;
+}
+
+.quest-card.quest-complete-burst {
+    animation: quest-glow 0.55s ease-out;
+    box-shadow: 0 0 22px rgba(79, 216, 255, 0.55);
+}
+
+.quest-card {
+    position: relative;
+}
+
+.gain-float {
+    position: absolute;
+    right: 10px;
+    top: 8px;
+    font-family: var(--font-display);
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+    color: var(--gold);
+    pointer-events: none;
+    animation: gain-rise 1s ease-out both;
+    z-index: 2;
+}
+
+.lock-shake {
+    animation: lock-shake 0.3s ease-in-out;
+}
+
+@keyframes boot-in {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes bracket-draw {
+    from { opacity: 0; transform: scale(0.4); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes scan-sweep {
+    0% { opacity: 0; transform: translateY(-120%); }
+    25% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(280%); }
+}
+
+@keyframes alert-flicker {
+    0% { opacity: 0; }
+    35% { opacity: 1; }
+    50% { opacity: 0.25; }
+    70% { opacity: 1; }
+    85% { opacity: 0.4; }
+    100% { opacity: 1; }
+}
+
+@keyframes portrait-in {
+    from { opacity: 0; transform: scale(0.92); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes glow-ring {
+    0%, 100% { opacity: 0.22; transform: scale(1); }
+    50% { opacity: 0.7; transform: scale(1.05); }
+}
+
+@keyframes caret-blink {
+    50% { opacity: 0; }
+}
+
+@keyframes rise-in {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes register-glow {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.88; transform: scale(1.015); }
+}
+
+@keyframes fade-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes nav-underline {
+    from { opacity: 0; transform: scaleX(0.2); }
+    to { opacity: 1; transform: scaleX(1); }
+}
+
+@keyframes icon-pop {
+    50% { transform: scale(1.16); }
+}
+
+@keyframes check-pop {
+    50% { transform: scale(1.18); }
+}
+
+@keyframes quest-glow {
+    0% { transform: scale(1); opacity: 1; }
+    40% { transform: scale(1.02); opacity: 0.78; }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes gain-rise {
+    from { opacity: 0; transform: translateY(8px); }
+    30% { opacity: 1; }
+    to { opacity: 0; transform: translateY(-12px); }
+}
+
+@keyframes lock-shake {
+    25% { transform: translateX(-4px); }
+    50% { transform: translateX(4px); }
+    75% { transform: translateX(-3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation: none !important;
+        transition: none !important;
+        scroll-behavior: auto !important;
+    }
+
+    .boot-stagger,
+    .register-idle,
+    .system-boot,
+    .boot-portrait,
+    .system-alert,
+    .panel-rise,
+    .sensei-bubble.assistant {
+        opacity: 1;
+        transform: none;
+    }
 }
 
 @media (max-width: 380px) {

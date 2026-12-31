@@ -26,6 +26,7 @@ STEP_EXTRAS = 4
 FEATURE_TODAY = "today"
 FEATURE_GOALS = "goals"
 FEATURE_FOCUS = "focus"
+FEATURE_MIND_TRAINING = "mind_training"
 FEATURE_EXTRAS = "extras"
 FEATURE_STATUS_BASICS = "status_basics"
 FEATURE_SENSEI = "sensei"
@@ -36,13 +37,14 @@ FEATURE_STEP = {
     FEATURE_TODAY: STEP_DAILY_QUESTS,
     FEATURE_GOALS: STEP_GOALS,
     FEATURE_FOCUS: STEP_FOCUS,
+    FEATURE_MIND_TRAINING: STEP_FOCUS,
     FEATURE_EXTRAS: STEP_EXTRAS,
 }
 
 UNLOCK_NOTICES = {
     STEP_DAILY_QUESTS: "[ SYSTEM ] New feature unlocked: DAILY QUESTS",
     STEP_GOALS: "[ SYSTEM ] New feature unlocked: GOALS",
-    STEP_FOCUS: "[ SYSTEM ] New feature unlocked: FOCUS MODE",
+    STEP_FOCUS: "[ SYSTEM ] New feature unlocked: FOCUS MODE AND MIND TRAINING",
     STEP_EXTRAS: "[ SYSTEM ] New feature unlocked: REPORT, STATUS RANK, DAY NOTES",
 }
 
@@ -50,6 +52,9 @@ LOCK_MESSAGES = {
     FEATURE_TODAY: "[ LOCKED ] Speak with Mitoshi to open Daily Quests.",
     FEATURE_GOALS: "[ LOCKED ] Create your first quest to open Goals.",
     FEATURE_FOCUS: "[ LOCKED ] Create your first goal to open Focus mode.",
+    FEATURE_MIND_TRAINING: (
+        "[ LOCKED ] Create your first goal to open Mind Training."
+    ),
     FEATURE_EXTRAS: (
         "[ LOCKED ] Submit a judgment to Mitoshi to open Report, "
         "Status rank, and day notes."
@@ -65,11 +70,12 @@ NEXT_STEP_HINTS = {
         "or confirm a quest I propose, to open Goals."
     ),
     STEP_GOALS: (
-        "Goals are open. Create your first goal to open Focus mode."
+        "Goals are open. Create your first goal to open Focus mode "
+        "and Mind Training."
     ),
     STEP_FOCUS: (
-        "Focus mode is open. Submit a judgment with proof to open "
-        "Report, Status rank, and day notes."
+        "Focus mode and Mind Training are open. Submit a judgment "
+        "with proof to open Report, Status rank, and day notes."
     ),
     STEP_EXTRAS: (
         "The System is fully open. Continue the path, hunter."
@@ -215,6 +221,7 @@ def unlock_snapshot(user):
         "today": state.step >= STEP_DAILY_QUESTS,
         "goals": state.step >= STEP_GOALS,
         "focus": state.step >= STEP_FOCUS,
+        "mind_training": state.step >= STEP_FOCUS,
         "extras": state.step >= STEP_EXTRAS,
         "status_basics": True,
         "sensei": True,

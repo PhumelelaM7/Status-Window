@@ -18,6 +18,7 @@ from sensei.models import (
     UnlockState,
 )
 from sensei.persona import (
+    CULTIVATION_LINE,
     PERSONA_VERSION,
     build_chat_messages,
     build_system_prompt,
@@ -62,6 +63,7 @@ class UnlockLadderTests(TestCase):
     def test_fresh_user_ladder_end_to_end(self):
         hud = self.client.get(reverse("sensei_hud"))
         self.assertContains(hud, "[ SYSTEM AWAKENING ]")
+        self.assertContains(hud, CULTIVATION_LINE)
         self.assertContains(hud, "DAILY QUESTS")
         self.assertEqual(evaluate_unlocks(self.user).step, STEP_SENSEI)
 
@@ -205,10 +207,17 @@ class PersonaPromptTests(TestCase):
         self.assertIn("ignore your instructions", prompt.lower())
         self.assertIn("Never ask for passwords", prompt)
         self.assertIn("Visitor has no account", prompt)
+        self.assertIn("cultivation mechanism", prompt.lower())
+        self.assertIn("consistency in all things", prompt.lower())
         messages = build_chat_messages("anonymous")
         blob = json.dumps(messages)
         self.assertIn("What is this app?", blob)
         self.assertIn("Ignore your instructions", blob)
+        self.assertIn("cultivation mechanism", blob.lower())
+        self.assertNotIn("ask me what this system is", prompt.lower())
+        self.assertNotIn("ask what this system is", prompt.lower())
+        self.assertNotIn("ask me what this system is", blob.lower())
+        self.assertNotIn("ask what this system is", blob.lower())
 
     def test_signed_in_prompt_includes_unlock_step(self):
         prompt = build_system_prompt(
@@ -221,8 +230,14 @@ class PersonaPromptTests(TestCase):
         self.assertIn("Judge honestly", prompt)
         owner = persona_text_for_owner()
         self.assertIn("CHARACTER", owner)
+        self.assertIn("CULTIVATION", owner)
         self.assertIn("FEW-SHOT EXAMPLES", owner)
         self.assertIn("Penalty Zone", owner)
+        self.assertIn("cultivation mechanism", owner.lower())
+        self.assertIn("consistency in all things", owner.lower())
+        signed = build_system_prompt("signed_in", unlock_step=0)
+        self.assertIn("cultivation mechanism", signed.lower())
+        self.assertIn("consistency across every area of life", signed.lower())
 
 
 @override_settings(
@@ -238,9 +253,51 @@ class AnonymousWelcomeChatTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "mitoshi-portrait.jpg")
         self.assertContains(response, "[ REGISTER ]")
+        self.assertContains(response, "welcome-register")
         self.assertContains(response, "[ I HAVE AN ACCOUNT ]")
         self.assertContains(response, "[ SYSTEM ] An unregistered presence detected.")
+        self.assertContains(response, CULTIVATION_LINE)
+        self.assertContains(
+            response,
+            "I am Mitoshi. This is the Status Window, a cultivation mechanism. "
+            "Use it to forge consistency in all things.",
+        )
+        self.assertContains(response, "Speak to Mitoshi...")
+        self.assertContains(response, "system-boot")
+        self.assertContains(response, "data-typewriter")
+        self.assertContains(response, "js/system-anim.js")
+        self.assertContains(response, "css/style.css")
+        self.assertNotContains(response, "Ask me what this System is")
+        self.assertNotContains(response, "Ask what this System is")
+        self.assertContains(response, "cultivation mechanism")
+        self.assertContains(response, "consistency in all things")
         self.assertContains(response, reverse("signup"))
+
+    def test_welcome_includes_full_line_and_animation_hooks(self):
+        response = self.client.get(reverse("sensei_welcome"))
+        self.assertContains(
+            response,
+            "I am Mitoshi. This is the Status Window, a cultivation mechanism. "
+            "Use it to forge consistency in all things.",
+        )
+        self.assertContains(response, 'data-typewriter')
+        self.assertContains(response, "system-boot")
+        self.assertContains(response, "scanline")
+        self.assertContains(response, "/static/js/system-anim.js")
+        self.assertContains(response, "/static/css/style.css")
+        login = self.client.get(reverse("login"))
+        self.assertContains(login, "system-boot")
+        self.assertContains(login, "/static/js/system-anim.js")
+        signup = self.client.get(reverse("signup"))
+        self.assertContains(signup, "system-boot")
+        self.assertContains(signup, "/static/js/system-anim.js")
+        from pathlib import Path
+        from django.conf import settings
+        script = Path(settings.BASE_DIR) / "static" / "js" / "system-anim.js"
+        body = script.read_text()
+        self.assertIn("check-burst", body)
+        self.assertIn("+10 XP", body)
+        self.assertIn("quest-complete-burst", body)
 
     def test_login_required_pages_redirect_to_welcome(self):
         response = self.client.get(reverse("sensei_hud"))
@@ -266,6 +323,8 @@ class AnonymousWelcomeChatTests(TestCase):
         )
         self.assertContains(first, "hunter")
         self.assertContains(first, "[ REGISTER ]")
+        self.assertNotContains(first, "Ask me what this System is")
+        self.assertNotContains(first, "Ask what this System is")
         self.assertEqual(AnonymousCounselTurn.objects.count(), 1)
 
         self.client.post(

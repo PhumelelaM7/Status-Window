@@ -13,11 +13,12 @@
         {% endfor %}
     {% endif %}
 
-    <div class="hud-frame awakening-card system-card welcome-card">
+    <div class="hud-frame awakening-card system-card welcome-card system-boot">
         <span class="hud-corners" aria-hidden="true"></span>
+        <span class="scanline" aria-hidden="true"></span>
         <p class="hud-title">[ SYSTEM ]</p>
         <div class="auth-rule"></div>
-        <div class="mitoshi-avatar">
+        <div class="mitoshi-avatar glow-ring boot-portrait">
             <img src="{% static 'img/mitoshi-portrait.jpg' %}"
                  alt="Mitoshi Sensei">
         </div>
@@ -25,12 +26,12 @@
 
         <div class="welcome-dialogue">
             {% for line in welcome_dialogue %}
-                <p class="welcome-line {% if line.speaker == 'SYSTEM' %}system{% else %}mitoshi{% endif %}">
+                <p class="welcome-line {% if line.speaker == 'SYSTEM' %}system system-alert{% else %}mitoshi{% endif %}">
                     {% if line.speaker == "SYSTEM" %}
                         {{ line.text }}
                     {% else %}
                         <span class="welcome-speaker">MITOSHI</span>
-                        {{ line.text }}
+                        <span class="typewriter" data-typewriter>{{ line.text }}</span>
                     {% endif %}
                 </p>
             {% endfor %}
@@ -45,20 +46,20 @@
             {% endfor %}
         </div>
 
-        <form method="post" action="{% url 'sensei_welcome_chat' %}" class="sensei-chat-form">
+        <form method="post" action="{% url 'sensei_welcome_chat' %}" class="sensei-chat-form boot-stagger boot-delay-1">
             {% csrf_token %}
             <label for="anon-sensei-message">SPEAK WITH MITOSHI</label>
             <textarea id="anon-sensei-message" name="message" rows="3"
                       maxlength="280"
-                      placeholder="Ask what this System is..." required></textarea>
+                      placeholder="Speak to Mitoshi..." required></textarea>
             <button type="submit">[ SPEAK ]</button>
         </form>
         {% if anon_turns_remaining is not None %}
             <p class="sensei-turns">VISITOR COUNSEL LEFT <strong>{{ anon_turns_remaining }}</strong></p>
         {% endif %}
 
-        <a class="begin-btn welcome-register" href="{% url 'signup' %}">[ REGISTER ]</a>
-        <p class="auth-switch">
+        <a class="begin-btn welcome-register boot-stagger boot-delay-2 register-idle" href="{% url 'signup' %}">[ REGISTER ]</a>
+        <p class="auth-switch boot-stagger boot-delay-3">
             <a href="{% url 'login' %}">[ I HAVE AN ACCOUNT ]</a>
         </p>
     </div>

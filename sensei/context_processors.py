@@ -1,5 +1,6 @@
 """Template context for Penalty Zone banners and unlock state."""
 
+from .returning import consume_return_notice
 from .services import get_active_restriction
 from .unlocks import consume_unlock_announcements, unlock_progress, unlock_snapshot
 from .welcome import LOGIN_GUIDANCE, SIGNUP_GUIDANCE
@@ -28,6 +29,7 @@ def feature_unlocks(request):
             "today": False,
             "goals": False,
             "focus": False,
+            "mind_training": False,
             "extras": False,
             "status_basics": False,
             "sensei": False,
@@ -36,6 +38,7 @@ def feature_unlocks(request):
         "unlock_notices": [],
         "signup_guidance": SIGNUP_GUIDANCE,
         "login_guidance": LOGIN_GUIDANCE,
+        "return_notice": None,
     }
     if user is None or not user.is_authenticated:
         return empty
@@ -47,4 +50,5 @@ def feature_unlocks(request):
         "unlock_notices": notices,
         "signup_guidance": SIGNUP_GUIDANCE,
         "login_guidance": LOGIN_GUIDANCE,
+        "return_notice": consume_return_notice(request),
     }

@@ -42,6 +42,43 @@
             {% endfor %}
         {% endif %}
 
+        {% if return_notice %}
+            <div class="hud-frame return-notice" id="return-notice">
+                <span class="hud-corners" aria-hidden="true"></span>
+                <p class="hud-title">{{ return_notice.system_line }}</p>
+                <div class="auth-rule"></div>
+                <div class="return-notice-row">
+                    <div class="mitoshi-avatar return-portrait">
+                        <img src="{% static 'img/mitoshi-portrait.jpg' %}"
+                             alt="Mitoshi Sensei">
+                    </div>
+                    <div>
+                        <p class="return-stats">
+                            RANK {{ return_notice.rank }}
+                            · LV {{ return_notice.level }}
+                            · AWAY {{ return_notice.away_label }}
+                        </p>
+                        <p class="return-stats">
+                            {{ return_notice.quest_line }}
+                            · STREAK ×{{ return_notice.streak }}
+                        </p>
+                        <p class="mitoshi-line">{{ return_notice.mitoshi_line }}</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-ghost return-dismiss" id="return-notice-dismiss">
+                    [ DISMISS ]
+                </button>
+            </div>
+            <script>
+                document.getElementById("return-notice-dismiss").addEventListener("click", function () {
+                    var notice = document.getElementById("return-notice");
+                    if (notice) {
+                        notice.remove();
+                    }
+                });
+            </script>
+        {% endif %}
+
         {% block content %}
         {% endblock %}
     </div>
@@ -111,6 +148,7 @@
     </div>
 
     <script src="{% static 'js/quest-watcher.js' %}"></script>
+    <script src="{% static 'js/system-anim.js' %}"></script>
     {% include "pwa/_register.html" %}
 </body>
 </html>

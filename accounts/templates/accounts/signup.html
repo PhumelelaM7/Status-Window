@@ -11,13 +11,16 @@
         <p class="subtitle">Turn your day into quests. Build your streak.</p>
     </div>
 
-    <div class="hud-frame auth-card">
+    <div class="hud-frame auth-card system-boot">
         <span class="hud-corners" aria-hidden="true"></span>
+        <span class="scanline" aria-hidden="true"></span>
         <p class="hud-title">[ SYSTEM SIGN UP ]</p>
         <div class="auth-rule"></div>
         <div class="auth-sensei-guide">
             {% load static %}
-            <img src="{% static 'img/mitoshi-portrait.jpg' %}" alt="Mitoshi Sensei">
+            <span class="auth-portrait-wrap glow-ring boot-portrait">
+                <img src="{% static 'img/mitoshi-portrait.jpg' %}" alt="Mitoshi Sensei">
+            </span>
             <div>
                 {% for line in signup_guidance %}
                     <p>{{ line }}</p>
@@ -25,7 +28,7 @@
             </div>
         </div>
 
-        <form method="post">
+        <form method="post" class="boot-stagger boot-delay-1">
             {% csrf_token %}
             {% if form.non_field_errors %}
                 {{ form.non_field_errors }}
@@ -51,5 +54,5 @@
         </form>
     </div>
 
-    <p class="auth-switch">Already have an account? <a href="{% url 'login' %}">LOG IN</a></p>
+    <p class="auth-switch boot-stagger boot-delay-2">Already have an account? <a href="{% url 'login' %}">LOG IN</a></p>
 {% endblock %}
