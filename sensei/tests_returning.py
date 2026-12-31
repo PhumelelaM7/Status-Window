@@ -62,7 +62,11 @@ class ReturnNoticeLoginTests(TestCase):
         self.user.refresh_from_db()
 
     def test_shows_once_after_login_and_not_on_second_view(self):
-        self._set_last_login(timezone.now() - timedelta(hours=2))
+        now = timezone.localtime()
+        earlier_today = now - timedelta(minutes=10)
+        if earlier_today.date() != now.date():
+            earlier_today = now.replace(hour=0, minute=1, second=0, microsecond=0)
+        self._set_last_login(earlier_today)
         first = self._login()
         self.assertContains(first, "[ SYSTEM ] Hunter returner has returned.")
         self.assertContains(first, "RANK D")

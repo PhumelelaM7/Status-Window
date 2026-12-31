@@ -263,11 +263,34 @@ class AnonymousWelcomeChatTests(TestCase):
             "Use it to forge consistency in all things.",
         )
         self.assertContains(response, "Speak to Mitoshi...")
+        self.assertContains(response, "system-boot")
+        self.assertContains(response, "data-typewriter")
+        self.assertContains(response, "js/system-anim.js")
+        self.assertContains(response, "css/style.css")
         self.assertNotContains(response, "Ask me what this System is")
         self.assertNotContains(response, "Ask what this System is")
         self.assertContains(response, "cultivation mechanism")
         self.assertContains(response, "consistency in all things")
         self.assertContains(response, reverse("signup"))
+
+    def test_welcome_includes_full_line_and_animation_hooks(self):
+        response = self.client.get(reverse("sensei_welcome"))
+        self.assertContains(
+            response,
+            "I am Mitoshi. This is the Status Window, a cultivation mechanism. "
+            "Use it to forge consistency in all things.",
+        )
+        self.assertContains(response, 'data-typewriter')
+        self.assertContains(response, "system-boot")
+        self.assertContains(response, "scanline")
+        self.assertContains(response, "/static/js/system-anim.js")
+        self.assertContains(response, "/static/css/style.css")
+        login = self.client.get(reverse("login"))
+        self.assertContains(login, "system-boot")
+        self.assertContains(login, "/static/js/system-anim.js")
+        signup = self.client.get(reverse("signup"))
+        self.assertContains(signup, "system-boot")
+        self.assertContains(signup, "/static/js/system-anim.js")
 
     def test_login_required_pages_redirect_to_welcome(self):
         response = self.client.get(reverse("sensei_hud"))
