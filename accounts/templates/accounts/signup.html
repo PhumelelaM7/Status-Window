@@ -15,6 +15,15 @@
         <span class="hud-corners" aria-hidden="true"></span>
         <p class="hud-title">[ SYSTEM SIGN UP ]</p>
         <div class="auth-rule"></div>
+        <div class="auth-sensei-guide">
+            {% load static %}
+            <img src="{% static 'img/mitoshi-portrait.jpg' %}" alt="Mitoshi Sensei">
+            <div>
+                {% for line in signup_guidance %}
+                    <p>{{ line }}</p>
+                {% endfor %}
+            </div>
+        </div>
 
         <form method="post">
             {% csrf_token %}

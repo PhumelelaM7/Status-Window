@@ -77,9 +77,13 @@
             </div>
 
             {% if not row.quest.is_completed and not row.quest.is_failed %}
+                {% if unlocks.focus %}
                 <a href="{% url 'focus_quest' row.quest.id %}" class="focus-link">
                     ▶ Focus
                 </a>
+                {% else %}
+                <span class="focus-link locked-inline">▶ Focus [ LOCK ]</span>
+                {% endif %}
             {% endif %}
 
             {% if not row.quest.is_failed %}

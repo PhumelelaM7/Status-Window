@@ -17,6 +17,12 @@ from quests.models import Quest
 
 from .client import complete, daily_turn_limit, fallback_payload, turns_remaining
 from .models import GoalJudgment, RestrictionState, SenseiMessage
+from .persona import build_chat_messages
+from .unlocks import (
+    append_next_step_guidance,
+    evaluate_unlocks,
+    next_step_hint,
+)
 
 
 ALLOWED_ACTION_TYPES = {"create_quest", "create_goal"}
@@ -41,19 +47,6 @@ RECOVERY_TITLES = {
     2: "Recovery Quest: finish one Essential quest with proof",
     3: "Recovery Quest: clear today's Essential board",
 }
-
-SYSTEM_PROMPT = """You are Mitoshi Sensei, a strict but fair hunter coach in the Status Window System.
-Speak in short, calm, in-character sentences. Never claim you changed the database.
-Return ONLY a JSON object with this exact shape:
-{"reply": str, "proposed_actions": [...], "judgment_verdict": "pass"|"partial"|"fail"|null, "confidence": float, "reason": str}
-proposed_actions items may be:
-{"type": "create_quest", "title": str, "duration_minutes": int, "category": "essential"|"flexible"|"optional"}
-{"type": "create_goal", "title": str, "why_it_matters": str, "success_definition": str, "term": "short"|"long"}
-For ordinary chat, judgment_verdict must be null.
-For a judgment request, set judgment_verdict to pass, partial, or fail.
-confidence is between 0 and 1.
-"""
-
 
 class SenseiValidationError(ValueError):
     """Raised when model output or a confirmed action is not safe to apply."""
@@ -316,6 +309,7 @@ def apply_confirmed_action(user, action):
             category=cleaned["category"],
             order=(last.order + 1) if last else 0,
         )
+        evaluate_unlocks(user)
         return {"type": "create_quest", "id": quest.id, "title": quest.title}
 
     goal = Goal.objects.create(
@@ -325,15 +319,16 @@ def apply_confirmed_action(user, action):
         success_definition=cleaned["success_definition"],
         term=cleaned["term"],
     )
+    evaluate_unlocks(user)
     return {"type": "create_goal", "id": goal.id, "title": goal.title}
 
 
 def _history_messages(user):
-    """Build the Groq message list from the system prompt + sliding window."""
+    """Build the Groq message list from the persona, unlock step, and window."""
 
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
     profile = user.profile
     restriction = get_active_restriction(user)
+    state = evaluate_unlocks(user)
     status_line = (
         f"Hunter {profile.display_name or user.username}: "
         f"points={profile.points} xp={profile.xp} level={profile.level} rank={profile.rank}."
@@ -343,11 +338,17 @@ def _history_messages(user):
             f" PENALTY ZONE active tier {restriction.penalty_tier}. "
             f"Recovery Quest: {restriction.recovery_quest_title}."
         )
-    messages.append({"role": "system", "content": status_line})
+    history = []
     for row in SenseiMessage.sliding_window(user):
         if row.role in {SenseiMessage.ROLE_USER, SenseiMessage.ROLE_ASSISTANT}:
-            messages.append({"role": row.role, "content": row.content})
-    return messages
+            history.append({"role": row.role, "content": row.content})
+    return build_chat_messages(
+        "signed_in",
+        history=history,
+        unlock_step=state.step,
+        next_action=next_step_hint(user),
+        extra_status=status_line,
+    )
 
 
 def _safe_parse(raw, kind, user_text):
@@ -376,8 +377,11 @@ def chat_with_sensei(user, user_text, confirm_action=None):
         applied = apply_confirmed_action(user, confirm_action)
 
     if not text and applied:
+        reply = append_next_step_guidance(
+            user, "Confirmed. The System has recorded that action."
+        )
         return {
-            "reply": "Confirmed. The System has recorded that action.",
+            "reply": reply,
             "proposed_actions": [],
             "judgment_verdict": None,
             "confidence": 1.0,
@@ -393,6 +397,7 @@ def chat_with_sensei(user, user_text, confirm_action=None):
     remaining_before = turns_remaining(user)
     if remaining_before <= 0:
         payload = parse_sensei_json(fallback_payload(kind="capped"))
+        payload["reply"] = append_next_step_guidance(user, payload["reply"])
         payload["turns_remaining"] = 0
         payload["applied_action"] = applied
         payload["capped"] = True
@@ -413,6 +418,9 @@ def chat_with_sensei(user, user_text, confirm_action=None):
         role=SenseiMessage.ROLE_USER,
         content=text[:4000],
     )
+    # Unlock from the stored user turn, never from the model reply.
+    evaluate_unlocks(user)
+    payload["reply"] = append_next_step_guidance(user, payload["reply"])
     SenseiMessage.objects.create(
         user=user,
         role=SenseiMessage.ROLE_ASSISTANT,
@@ -499,6 +507,8 @@ def judge_target(user, reflection_text, quest_id=None, goal_id=None):
         points_delta=rewards["points"],
         reason=payload["reason"],
     )
+    evaluate_unlocks(user)
+    payload["reply"] = append_next_step_guidance(user, payload["reply"])
     SenseiMessage.objects.create(
         user=user,
         role=SenseiMessage.ROLE_ASSISTANT,

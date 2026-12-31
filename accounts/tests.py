@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from goals.models import Goal
 from quests.models import DaySchedule, Quest
+from sensei.unlocks import grant_full_unlock
 
 
 class ProfileStatusTests(TestCase):
@@ -24,11 +25,12 @@ class ProfileStatusTests(TestCase):
             password="test-pass-123",
         )
         self.client.login(username="MostOddUser", password="test-pass-123")
+        grant_full_unlock(self.user)
 
     def test_profile_requires_login(self):
         self.client.logout()
         response = self.client.get(reverse("profile"))
-        self.assertRedirects(response, "/accounts/login/?next=/accounts/profile/")
+        self.assertRedirects(response, "/sensei/welcome/?next=/accounts/profile/")
 
     def test_profile_shows_real_stats_not_sample_numbers(self):
         today = timezone.localdate()

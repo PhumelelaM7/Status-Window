@@ -181,3 +181,51 @@ class RestrictionState(models.Model):
         if not self.expires_at:
             return False
         return (now or timezone.now()) >= self.expires_at
+
+
+class UnlockState(models.Model):
+    """Permanent Mitoshi-gated feature unlocks for one hunter.
+
+    `step` is the highest ladder rung Django has confirmed from
+    real actions. It never moves backward, even if the hunter
+    later deletes quests or goals. `announced_step` records which
+    unlock notices have already been shown so each one fires once.
+    The LLM never writes this row.
+    """
+
+    STEP_MAX = 4
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="unlock_state",
+    )
+    step = models.PositiveSmallIntegerField(default=0)
+    announced_step = models.PositiveSmallIntegerField(default=0)
+    grandfathered = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "unlock state"
+        verbose_name_plural = "unlock states"
+
+    def __str__(self):
+        return f"{self.user} unlock step {self.step}"
+
+
+class AnonymousCounselTurn(models.Model):
+    """One logged-out Mitoshi message, used only for IP daily caps.
+
+    No account is attached. The text itself stays in the visitor's
+    session so this table cannot become a public chat archive.
+    """
+
+    ip_address = models.GenericIPAddressField()
+    session_key = models.CharField(max_length=40, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.ip_address} {self.created_at:%Y-%m-%d %H:%M}"

@@ -4,13 +4,13 @@ and unlinking quests from goals — all scoped to the logged-in user.
 
 from django.shortcuts import render, get_object_or_404, redirect
 from django.utils import timezone
-from django.contrib.auth.decorators import login_required
 from .models import Goal
 from .forms import GoalForm
 from .deadlines import compute_countdown
+from sensei.unlocks import FEATURE_GOALS, require_feature
 
 
-@login_required
+@require_feature(FEATURE_GOALS)
 def goal_list(request):
     """Show the logged-in user's goals, split by short/long-term."""
 
@@ -26,7 +26,7 @@ def goal_list(request):
     return render(request, "goals/goal_list.html", context)
 
 
-@login_required
+@require_feature(FEATURE_GOALS)
 def goal_detail(request, goal_id):
     """Show one goal's details plus every quest linked to it.
 
@@ -49,7 +49,7 @@ def goal_detail(request, goal_id):
     return render(request, "goals/goal_detail.html", context)
 
 
-@login_required
+@require_feature(FEATURE_GOALS)
 def add_goal(request):
     """Show a form to add a new goal, and save it on submission."""
 
@@ -70,7 +70,7 @@ def add_goal(request):
     return render(request, "goals/add_goal.html", {"form": form})
 
 
-@login_required
+@require_feature(FEATURE_GOALS)
 def toggle_goal_complete(request, goal_id):
     """Toggle a goal's is_completed flag on or off.
 

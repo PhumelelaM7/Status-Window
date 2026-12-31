@@ -117,7 +117,8 @@
 
         {% if is_today and not day_schedule.day_started %}
 
-            <!-- Day notes stay available before Start My Day -->
+            <!-- Day notes stay available before Start My Day, once extras unlock -->
+            {% if unlocks.extras %}
             <details class="day-notes"{% if day_schedule.notes %} open{% endif %}>
                 <summary>› day notes</summary>
                 <form method="post"
@@ -129,6 +130,7 @@
                     <button type="submit" class="save-notes-btn">Save</button>
                 </form>
             </details>
+            {% endif %}
 
             <div class="hud-frame start-day-gate">
                 <span class="hud-corners" aria-hidden="true"></span>
@@ -148,7 +150,7 @@
             <div class="action-row">
                 <a href="{% url 'add_quest' %}" class="action-btn">+ Add quest</a>
                 <a href="{% url 'goal_list' %}" class="action-btn">View all goals</a>
-                {% if is_today %}
+                {% if is_today and unlocks.extras %}
                     <!-- Report stays visible after the day starts, even
                          before any quest is flagged. -->
                     <form method="post" action="{% url 'report_daily_quests' %}">
@@ -166,6 +168,7 @@
 
             <div class="day-meta-row">
                 <span>Start time {{ day_schedule.start_time|time:"H:i" }}</span>
+                {% if unlocks.extras %}
                 <details class="day-notes"{% if day_schedule.notes %} open{% endif %}>
                     <summary>› day notes</summary>
                     <form method="post"
@@ -177,6 +180,7 @@
                         <button type="submit" class="save-notes-btn">Save</button>
                     </form>
                 </details>
+                {% endif %}
             </div>
 
             <div class="category-heading essential">
