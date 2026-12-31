@@ -39,6 +39,7 @@ from .unlocks import (
     lock_message_for,
     unlock_progress,
 )
+from .intro import should_show_intro
 from .welcome import welcome_context
 
 
@@ -75,14 +76,12 @@ def sensei_welcome(request):
 
     if request.user.is_authenticated:
         return redirect("sensei_hud")
-    return render(
-        request,
-        "sensei/welcome.html",
-        welcome_context(
-            thread=anonymous_thread(request),
-            turns_remaining=anonymous_turns_remaining(request),
-        ),
+    context = welcome_context(
+        thread=anonymous_thread(request),
+        turns_remaining=anonymous_turns_remaining(request),
     )
+    context["show_intro"] = should_show_intro(request)
+    return render(request, "sensei/welcome.html", context)
 
 
 @require_POST
