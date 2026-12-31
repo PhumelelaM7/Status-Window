@@ -102,9 +102,23 @@
     <div class="intro-glint" aria-hidden="true"></div>
 
     <div class="intro-stage">
-        <div class="intro-strike" aria-hidden="true"></div>
+        <div class="intro-strike" aria-hidden="true">
+            <span class="intro-strike-line"></span>
+            <span class="intro-strike-glyphs">
+                <svg class="intro-glyph"><use href="#glyph-ankh"/></svg>
+                <svg class="intro-glyph"><use href="#glyph-wadjet"/></svg>
+                <svg class="intro-glyph"><use href="#glyph-feather"/></svg>
+                <svg class="intro-glyph"><use href="#glyph-scarab"/></svg>
+                <svg class="intro-glyph"><use href="#glyph-water"/></svg>
+                <svg class="intro-glyph"><use href="#glyph-reed"/></svg>
+            </span>
+        </div>
 
-        <div class="intro-window" id="intro-window">
+        <div class="intro-window intro-chamfer" id="intro-window">
+            <svg class="intro-frame-shape" viewBox="0 0 360 540" preserveAspectRatio="none" aria-hidden="true">
+                <polygon class="intro-frame-bloom" points="22,4 338,4 356,22 356,518 338,536 22,536 4,518 4,22" />
+                <polygon class="intro-frame-gold" points="22,4 338,4 356,22 356,518 338,536 22,536 4,518 4,22" />
+            </svg>
             <div class="intro-bar intro-bar-top" aria-hidden="true">
                 <div class="intro-glyph-band intro-glyph-band-top">
                     <svg class="intro-glyph"><use href="#glyph-reed"/></svg>
@@ -168,8 +182,8 @@
                         <svg class="intro-lotus"><use href="#glyph-lotus"/></svg>
                     </span>
                     <header class="intro-header">
-                        <span class="intro-bang" aria-hidden="true">!</span>
-                        <span class="intro-label" id="intro-notification-label">NOTIFICATION</span>
+                        <svg class="intro-wadjet" aria-hidden="true"><use href="#glyph-wadjet"/></svg>
+                        <span class="intro-label" id="intro-notification-label">[ SYSTEM ]</span>
                     </header>
                     <span class="intro-rule intro-rule-right" aria-hidden="true">
                         <svg class="intro-lotus"><use href="#glyph-lotus"/></svg>
@@ -177,7 +191,7 @@
                 </div>
 
                 <div class="intro-step" data-step="1" hidden>
-                    <p class="intro-quest">[The Secret Quest: "Courage to Begin"]</p>
+                    <p class="intro-quest">[Hidden Trial: "Courage to Begin"]</p>
                     <div class="intro-check intro-cartouche" aria-hidden="true">
                         <span class="intro-check-mark">✓</span>
                     </div>
@@ -185,19 +199,18 @@
 
                 <div class="intro-step" data-step="2" hidden>
                     <p class="intro-copy intro-copy-wrap">
-                        You have acquired the qualifications to be a
+                        You have been found worthy to become a
                         <strong class="intro-hunter">Hunter</strong>.
                     </p>
                     <p class="intro-ask">Will you accept?</p>
                 </div>
 
                 <div class="intro-step" data-step="3" hidden>
-                    <p class="intro-copy">The System will close in</p>
-                    <p class="intro-countdown-line">
+                    <p class="intro-copy intro-seal-copy">
+                        The System will seal itself in
                         <span class="intro-countdown" id="intro-countdown">10</span>
-                        <span class="intro-countdown">seconds</span>
+                        seconds if you choose not to accept.
                     </p>
-                    <p class="intro-copy">if you choose not to accept.</p>
                     <p class="intro-ask">Will you accept?</p>
                     <div class="intro-choices">
                         <a class="intro-choice intro-yes"

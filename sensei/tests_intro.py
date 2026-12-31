@@ -8,6 +8,7 @@ from sensei.intro import (
     INTRO_ACCEPT,
     INTRO_CLOSE,
     INTRO_COOKIE,
+    INTRO_HEADER,
     INTRO_QUALIFIED,
     INTRO_QUEST,
 )
@@ -20,15 +21,20 @@ class SystemIntroVisitTests(TestCase):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'id="system-intro"')
-        self.assertContains(response, "NOTIFICATION")
+        self.assertContains(response, INTRO_HEADER)
+        self.assertContains(response, "intro-wadjet")
         self.assertContains(response, INTRO_QUEST)
-        self.assertContains(response, "You have acquired the qualifications to be a")
+        self.assertContains(response, "You have been found worthy to become a")
         self.assertContains(response, "Hunter")
         self.assertContains(response, INTRO_ACCEPT)
-        self.assertContains(response, "The System will close in")
+        self.assertContains(response, "The System will seal itself in")
         self.assertContains(response, 'id="intro-countdown"')
         self.assertContains(response, ">10</span>")
-        self.assertContains(response, "if you choose not to accept.")
+        self.assertContains(response, "seconds if you choose not to accept.")
+        self.assertNotContains(response, "NOTIFICATION")
+        self.assertNotContains(response, "Secret Quest")
+        self.assertContains(response, "intro-chamfer")
+        self.assertContains(response, "intro-strike-glyphs")
         self.assertContains(response, "[ YES ]")
         self.assertContains(response, "[ NO ]")
         self.assertContains(response, "skip")
@@ -110,6 +116,6 @@ class SystemIntroVisitTests(TestCase):
         self.assertNotContains(signup, 'id="system-intro"')
 
     def test_intro_copy_constants_avoid_dash_punctuation(self):
-        for line in (INTRO_QUEST, INTRO_QUALIFIED, INTRO_ACCEPT, INTRO_CLOSE):
+        for line in (INTRO_QUEST, INTRO_QUALIFIED, INTRO_ACCEPT, INTRO_CLOSE, INTRO_HEADER):
             self.assertNotIn("—", line)
             self.assertNotIn("–", line)

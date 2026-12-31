@@ -9,12 +9,13 @@ never show it. ``?intro=1`` forces a replay for testing.
 INTRO_COOKIE = "sw_intro_seen"
 INTRO_QUERY = "intro"
 
-INTRO_QUEST = '[The Secret Quest: "Courage to Begin"]'
-INTRO_QUALIFIED = "You have acquired the qualifications to be a Hunter."
+INTRO_QUEST = '[Hidden Trial: "Courage to Begin"]'
+INTRO_QUALIFIED = "You have been found worthy to become a Hunter."
 INTRO_ACCEPT = "Will you accept?"
 INTRO_CLOSE = (
-    "The System will close in 10 seconds if you choose not to accept."
+    "The System will seal itself in 10 seconds if you choose not to accept."
 )
+INTRO_HEADER = "[ SYSTEM ]"
 
 
 def should_show_intro(request):
