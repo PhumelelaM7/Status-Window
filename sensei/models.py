@@ -213,6 +213,39 @@ class UnlockState(models.Model):
         return f"{self.user} unlock step {self.step}"
 
 
+class MindTrainingCompletion(models.Model):
+    """One Mind Training drill finished by a hunter on a calendar day.
+
+    Unique on user + date so the System awards points and XP once.
+    drill_key matches sensei.drills. score is the hunter's self-check.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="mind_training_completions",
+    )
+    drill_key = models.CharField(max_length=40)
+    date = models.DateField()
+    score = models.PositiveSmallIntegerField()
+    score_max = models.PositiveSmallIntegerField()
+    points_awarded = models.IntegerField(default=0)
+    xp_awarded = models.IntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-date", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "date"],
+                name="unique_mind_training_per_day",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.user} {self.drill_key} {self.date} {self.score}/{self.score_max}"
+
+
 class AnonymousCounselTurn(models.Model):
     """One logged-out Mitoshi message, used only for IP daily caps.
 

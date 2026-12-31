@@ -4,6 +4,8 @@ Opening lines stay scripted so the first paint never waits on Groq.
 Live chat after that uses the shared persona and anonymous caps.
 """
 
+from .persona import CULTIVATION_LINE
+
 SYSTEM_DETECT = "[ SYSTEM ] An unregistered presence detected."
 
 WELCOME_DIALOGUE = (
@@ -14,8 +16,8 @@ WELCOME_DIALOGUE = (
     {
         "speaker": "MITOSHI",
         "text": (
-            "I am Mitoshi. Ask me what this System is, then register "
-            "to begin your training."
+            f"I am Mitoshi. {CULTIVATION_LINE} Ask me what this System is, "
+            "then register to begin your training."
         ),
     },
 )

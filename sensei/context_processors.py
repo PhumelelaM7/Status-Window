@@ -28,6 +28,7 @@ def feature_unlocks(request):
             "today": False,
             "goals": False,
             "focus": False,
+            "mind_training": False,
             "extras": False,
             "status_basics": False,
             "sensei": False,

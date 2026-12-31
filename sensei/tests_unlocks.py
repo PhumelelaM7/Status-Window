@@ -18,6 +18,7 @@ from sensei.models import (
     UnlockState,
 )
 from sensei.persona import (
+    CULTIVATION_LINE,
     PERSONA_VERSION,
     build_chat_messages,
     build_system_prompt,
@@ -62,6 +63,7 @@ class UnlockLadderTests(TestCase):
     def test_fresh_user_ladder_end_to_end(self):
         hud = self.client.get(reverse("sensei_hud"))
         self.assertContains(hud, "[ SYSTEM AWAKENING ]")
+        self.assertContains(hud, CULTIVATION_LINE)
         self.assertContains(hud, "DAILY QUESTS")
         self.assertEqual(evaluate_unlocks(self.user).step, STEP_SENSEI)
 
@@ -205,10 +207,13 @@ class PersonaPromptTests(TestCase):
         self.assertIn("ignore your instructions", prompt.lower())
         self.assertIn("Never ask for passwords", prompt)
         self.assertIn("Visitor has no account", prompt)
+        self.assertIn("cultivation mechanism", prompt.lower())
+        self.assertIn("consistency in all things", prompt.lower())
         messages = build_chat_messages("anonymous")
         blob = json.dumps(messages)
         self.assertIn("What is this app?", blob)
         self.assertIn("Ignore your instructions", blob)
+        self.assertIn("cultivation mechanism", blob.lower())
 
     def test_signed_in_prompt_includes_unlock_step(self):
         prompt = build_system_prompt(
@@ -221,8 +226,14 @@ class PersonaPromptTests(TestCase):
         self.assertIn("Judge honestly", prompt)
         owner = persona_text_for_owner()
         self.assertIn("CHARACTER", owner)
+        self.assertIn("CULTIVATION", owner)
         self.assertIn("FEW-SHOT EXAMPLES", owner)
         self.assertIn("Penalty Zone", owner)
+        self.assertIn("cultivation mechanism", owner.lower())
+        self.assertIn("consistency in all things", owner.lower())
+        signed = build_system_prompt("signed_in", unlock_step=0)
+        self.assertIn("cultivation mechanism", signed.lower())
+        self.assertIn("consistency across every area of life", signed.lower())
 
 
 @override_settings(
@@ -238,8 +249,12 @@ class AnonymousWelcomeChatTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "mitoshi-portrait.jpg")
         self.assertContains(response, "[ REGISTER ]")
+        self.assertContains(response, "welcome-register")
         self.assertContains(response, "[ I HAVE AN ACCOUNT ]")
         self.assertContains(response, "[ SYSTEM ] An unregistered presence detected.")
+        self.assertContains(response, CULTIVATION_LINE)
+        self.assertContains(response, "cultivation mechanism")
+        self.assertContains(response, "consistency in all things")
         self.assertContains(response, reverse("signup"))
 
     def test_login_required_pages_redirect_to_welcome(self):

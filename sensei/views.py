@@ -26,7 +26,19 @@ from .anonymous import (
     anonymous_turns_remaining,
     chat_anonymous,
 )
-from .unlocks import evaluate_unlocks, unlock_progress
+from .mind import (
+    add_mind_training_quest,
+    complete_mind_training,
+    mind_training_context,
+)
+from .persona import CULTIVATION_LINE
+from .unlocks import (
+    FEATURE_MIND_TRAINING,
+    evaluate_unlocks,
+    feature_unlocked,
+    lock_message_for,
+    unlock_progress,
+)
 from .welcome import welcome_context
 
 
@@ -130,6 +142,8 @@ def sensei_hud(request):
             "turns_remaining": turns_remaining(request.user),
             "latest_judgment": latest_judgment,
             "unlock_progress": unlock_progress(request.user),
+            "cultivation_line": CULTIVATION_LINE,
+            **mind_training_context(request.user),
         },
     )
 
@@ -234,4 +248,100 @@ def sensei_recover(request):
         return JsonResponse(result)
 
     messages.success(request, "Recovery Quest complete. The Penalty Zone is closed.")
+    return redirect("sensei_hud")
+
+
+def _mind_training_locked_response(request):
+    """Send locked hunters back to the Sensei HUD."""
+
+    messages.error(request, lock_message_for(FEATURE_MIND_TRAINING))
+    return redirect("sensei_hud")
+
+
+@login_required
+@require_POST
+def sensei_mind_complete(request):
+    """Mark today's Mind Training drill done and store the recall score."""
+
+    if not feature_unlocked(request.user, FEATURE_MIND_TRAINING):
+        if _wants_json(request):
+            return JsonResponse(
+                {"error": lock_message_for(FEATURE_MIND_TRAINING)},
+                status=403,
+            )
+        return _mind_training_locked_response(request)
+
+    try:
+        payload = _read_payload(request)
+        completion = complete_mind_training(
+            request.user,
+            payload.get("score") or payload.get("recall_score") or "",
+            drill_key=payload.get("drill_key") or None,
+        )
+    except SenseiValidationError as exc:
+        if _wants_json(request):
+            return JsonResponse({"error": str(exc)}, status=400)
+        messages.error(request, str(exc))
+        return redirect("sensei_hud")
+
+    result = {
+        "completed": True,
+        "drill_key": completion.drill_key,
+        "score": completion.score,
+        "score_max": completion.score_max,
+        "points_awarded": completion.points_awarded,
+        "xp_awarded": completion.xp_awarded,
+    }
+    if _wants_json(request):
+        return JsonResponse(result)
+
+    xp_note = (
+        f"+{completion.xp_awarded} XP"
+        if completion.xp_awarded
+        else "XP frozen in the Penalty Zone"
+    )
+    messages.success(
+        request,
+        (
+            f"[ MIND TRAINING ] Score {completion.score}/{completion.score_max}. "
+            f"+{completion.points_awarded} points · {xp_note}."
+        ),
+    )
+    return redirect("sensei_hud")
+
+
+@login_required
+@require_POST
+def sensei_mind_quest(request):
+    """Add today's drill as an optional daily quest on Today."""
+
+    if not feature_unlocked(request.user, FEATURE_MIND_TRAINING):
+        if _wants_json(request):
+            return JsonResponse(
+                {"error": lock_message_for(FEATURE_MIND_TRAINING)},
+                status=403,
+            )
+        return _mind_training_locked_response(request)
+
+    try:
+        quest, created = add_mind_training_quest(request.user)
+    except SenseiValidationError as exc:
+        if _wants_json(request):
+            return JsonResponse({"error": str(exc)}, status=400)
+        messages.error(request, str(exc))
+        return redirect("sensei_hud")
+
+    result = {
+        "created": created,
+        "quest_id": quest.id,
+        "title": quest.title,
+        "category": quest.category,
+    }
+    if _wants_json(request):
+        return JsonResponse(result)
+
+    if created:
+        messages.success(request, f"[ SYSTEM ] Optional quest added: {quest.title}")
+    else:
+        messages.success(request, f"[ SYSTEM ] Optional quest already on Today: {quest.title}")
     return redirect("sensei_hud")
