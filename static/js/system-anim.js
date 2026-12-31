@@ -80,7 +80,7 @@
             if (chip.parentNode) {
                 chip.parentNode.removeChild(chip);
             }
-        }, 700);
+        }, 1000);
     }
 
     ready(function () {
@@ -116,7 +116,8 @@
                 }
                 event.preventDefault();
                 form.setAttribute("data-animating", "1");
-                button.classList.add("check-burst");
+                button.textContent = "✓";
+                button.classList.add("done", "check-burst");
                 var card = form.closest(".quest-card");
                 if (card) {
                     card.classList.add("quest-complete-burst");
@@ -124,7 +125,7 @@
                 }
                 window.setTimeout(function () {
                     form.submit();
-                }, 280);
+                }, 1100);
             });
         });
     });

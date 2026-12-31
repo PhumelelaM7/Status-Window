@@ -291,6 +291,13 @@ class AnonymousWelcomeChatTests(TestCase):
         signup = self.client.get(reverse("signup"))
         self.assertContains(signup, "system-boot")
         self.assertContains(signup, "/static/js/system-anim.js")
+        from pathlib import Path
+        from django.conf import settings
+        script = Path(settings.BASE_DIR) / "static" / "js" / "system-anim.js"
+        body = script.read_text()
+        self.assertIn("check-burst", body)
+        self.assertIn("+10 XP", body)
+        self.assertIn("quest-complete-burst", body)
 
     def test_login_required_pages_redirect_to_welcome(self):
         response = self.client.get(reverse("sensei_hud"))

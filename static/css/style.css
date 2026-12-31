@@ -1862,11 +1862,12 @@ select {
 }
 
 .quest-check.check-burst {
-    animation: check-pop 0.28s ease-out;
+    animation: check-pop 0.45s ease-out;
 }
 
 .quest-card.quest-complete-burst {
-    animation: quest-glow 0.32s ease-out;
+    animation: quest-glow 0.55s ease-out;
+    box-shadow: 0 0 22px rgba(79, 216, 255, 0.55);
 }
 
 .quest-card {
@@ -1882,7 +1883,8 @@ select {
     letter-spacing: 0.08em;
     color: var(--gold);
     pointer-events: none;
-    animation: gain-rise 0.7s ease-out both;
+    animation: gain-rise 1s ease-out both;
+    z-index: 2;
 }
 
 .lock-shake {
@@ -1957,7 +1959,9 @@ select {
 }
 
 @keyframes quest-glow {
-    50% { transform: scale(1.01); opacity: 0.86; }
+    0% { transform: scale(1); opacity: 1; }
+    40% { transform: scale(1.02); opacity: 0.78; }
+    100% { transform: scale(1); opacity: 1; }
 }
 
 @keyframes gain-rise {
