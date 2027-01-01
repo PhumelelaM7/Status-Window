@@ -541,7 +541,48 @@
         });
 
         runThothAudience();
+        runMorningBriefing();
     });
+
+    function runMorningBriefing() {
+        var overlay = document.getElementById("morning-briefing");
+        if (!overlay) {
+            return;
+        }
+        if (!reduceMotion) {
+            overlay.classList.add("briefing-armed");
+            window.setTimeout(function () {
+                overlay.classList.remove("briefing-armed");
+                overlay.classList.add("briefing-ready");
+            }, 40);
+        } else {
+            overlay.classList.add("briefing-ready");
+        }
+
+        function closeBriefing() {
+            overlay.classList.add("briefing-gone");
+            window.setTimeout(function () {
+                if (overlay.parentNode) {
+                    overlay.parentNode.removeChild(overlay);
+                }
+            }, reduceMotion ? 0 : 160);
+        }
+
+        var closeButton = document.getElementById("briefing-close");
+        if (closeButton) {
+            closeButton.addEventListener("click", closeBriefing);
+        }
+        overlay.addEventListener("click", function (event) {
+            if (event.target === overlay) {
+                closeBriefing();
+            }
+        });
+        document.addEventListener("keydown", function (event) {
+            if (event.key === "Escape") {
+                closeBriefing();
+            }
+        });
+    }
 
     function revealThoth(root) {
         root.classList.remove("thoth-armed", "thoth-dimmed");

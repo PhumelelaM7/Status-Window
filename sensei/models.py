@@ -317,6 +317,39 @@ class ThothAudience(models.Model):
         return text[: limit - 1].rstrip() + "..."
 
 
+class MorningBriefing(models.Model):
+    """One Mitoshi morning briefing per hunter per local calendar day.
+
+    The focus line is generated once and cached here so a reload
+    never calls Groq again. briefing_seen records that the System
+    window already opened for this user on this date.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="morning_briefings",
+    )
+    date = models.DateField()
+    focus_line = models.TextField(blank=True)
+    used_fallback = models.BooleanField(default=False)
+    briefing_seen = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-date", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "date"],
+                name="unique_morning_briefing_per_day",
+            ),
+        ]
+
+    def __str__(self):
+        seen = "seen" if self.briefing_seen else "pending"
+        return f"{self.user} briefing {self.date} ({seen})"
+
+
 class AnonymousCounselTurn(models.Model):
     """One logged-out Mitoshi message, used only for IP daily caps.
 

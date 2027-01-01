@@ -292,6 +292,25 @@ def complete(user, messages, user_text="", kind="chat"):
         )
 
 
+def complete_briefing(messages, fallback_text=""):
+    """One Groq call for the morning focus line. Does not spend chat turns.
+
+    Missing key, HTTP errors, and timeouts return the supplied
+    fallback JSON so the briefing can still open offline.
+    """
+
+    fallback = json.dumps({"focus": fallback_text or ""})
+    if not groq_api_key():
+        return fallback
+
+    try:
+        return call_groq(messages, max_tokens=120)
+    except urllib.error.HTTPError:
+        return fallback
+    except (urllib.error.URLError, TimeoutError, ValueError, RuntimeError, OSError):
+        return fallback
+
+
 def complete_thoth(messages, fallback_text=""):
     """One Groq call for a Thoth verdict. Does not spend Sensei chat turns.
 
