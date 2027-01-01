@@ -10,7 +10,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 from django.contrib import messages
 from django.http import JsonResponse
-from .models import Quest, DaySchedule
+from .models import Exercise, Quest, DaySchedule, QuestExercise
 from .forms import QuestForm
 from .scheduling import (
     attach_quest_end_datetimes,
@@ -18,6 +18,48 @@ from .scheduling import (
     compute_streak,
     compute_progress,
 )
+from .workouts import (
+    NO_TRAINING_PROMPT,
+    REST_DAY_PROMPT,
+    create_mobility_session,
+    has_workout_quest_today,
+    is_rest_day,
+    sync_quest_exercises,
+    workout_streak_for,
+)
+
+
+def _exercise_form_rows(selected_ids=None, existing_links=None, post_data=None):
+    """Rows for the add/edit workout picker, with dose defaults."""
+
+    selected = {str(item) for item in (selected_ids or [])}
+    existing_links = existing_links or {}
+    rows = []
+    for exercise in Exercise.objects.all():
+        link = existing_links.get(exercise.id)
+        sets = exercise.default_sets
+        reps = exercise.default_reps
+        seconds = exercise.default_seconds
+        if link is not None:
+            sets = link.sets
+            reps = link.reps
+            seconds = link.seconds
+        if post_data is not None:
+            sets = post_data.get(f"sets_{exercise.id}") or sets
+            if exercise.default_seconds:
+                seconds = post_data.get(f"seconds_{exercise.id}") or seconds
+            else:
+                reps = post_data.get(f"reps_{exercise.id}") or reps
+        rows.append(
+            {
+                "exercise": exercise,
+                "selected": str(exercise.id) in selected,
+                "sets": sets,
+                "reps": reps,
+                "seconds": seconds,
+            }
+        )
+    return rows
 from sensei.unlocks import (
     FEATURE_EXTRAS,
     FEATURE_FOCUS,
@@ -49,6 +91,10 @@ def mark_quest_complete(quest, user):
     """
 
     if quest.is_completed:
+        return False
+
+    # Workout quests stay open until every linked exercise is ticked.
+    if not quest.workout_ready_to_complete():
         return False
 
     quest.is_completed = True
@@ -172,6 +218,15 @@ def today_schedule(request, year=None, month=None, day=None):
     # Streak is always computed from actual today, not the day
     # being viewed — browsing to a past day shouldn't change it
     streak = compute_streak(cleared_dates, timezone.localdate())
+    workout_streak = workout_streak_for(request.user, timezone.localdate())
+    rest_day_today = is_today_view and is_rest_day(request.user, viewed_date)
+    missing_workout = (
+        is_today_view
+        and day_schedule.day_started
+        and not has_workout_quest_today(request.user, viewed_date)
+    )
+    show_no_training_prompt = missing_workout and not rest_day_today
+    show_rest_day_prompt = missing_workout and rest_day_today
 
     # Precompute yesterday/tomorrow so the template can just link
     # to them directly, without doing date math in the template
@@ -186,6 +241,11 @@ def today_schedule(request, year=None, month=None, day=None):
         "optional_rows": optional_rows,
         "progress": progress,
         "streak": streak,
+        "workout_streak": workout_streak,
+        "show_no_training_prompt": show_no_training_prompt,
+        "show_rest_day_prompt": show_rest_day_prompt,
+        "no_training_prompt": NO_TRAINING_PROMPT,
+        "rest_day_prompt": REST_DAY_PROMPT,
         "previous_date": previous_date,
         "next_date": next_date,
         "is_today": is_today_view,
@@ -238,12 +298,37 @@ def add_quest(request):
 
             quest.order = (existing.order + 1) if existing else 0
             quest.save()
+            links = sync_quest_exercises(quest, request.POST)
+            if quest.is_workout and not links:
+                quest.delete()
+                messages.error(
+                    request,
+                    "Pick at least one exercise for a workout quest.",
+                )
+                return render(
+                    request,
+                    "quests/add_quest.html",
+                    {
+                        "form": form,
+                        "exercise_rows": _exercise_form_rows(
+                            selected_ids=request.POST.getlist("exercise_ids"),
+                            post_data=request.POST,
+                        ),
+                    },
+                )
 
             return redirect("today_schedule")
     else:
         form = QuestForm(user=request.user)
 
-    return render(request, "quests/add_quest.html", {"form": form})
+    return render(
+        request,
+        "quests/add_quest.html",
+        {
+            "form": form,
+            "exercise_rows": _exercise_form_rows(),
+        },
+    )
 
 
 @require_feature(FEATURE_TODAY)
@@ -310,7 +395,12 @@ def toggle_quest_complete(request, quest_id):
             from sensei.services import QUEST_COMPLETE_XP, award_progress
             award_progress(request.user, xp=-QUEST_COMPLETE_XP)
         else:
-            mark_quest_complete(quest, request.user)
+            if not mark_quest_complete(quest, request.user):
+                messages.error(
+                    request,
+                    "Tick every exercise before completing this workout.",
+                )
+                return redirect("quest_detail", quest_id=quest.id)
 
         # Redirect back to whichever day this quest belongs to
         return redirect(
@@ -790,3 +880,113 @@ def focus_quest(request, quest_id):
         return redirect("sensei_hud")
 
     return render(request, "quests/focus.html", {"quest": quest})
+
+
+def _owned_quest(request, quest_id):
+    """Load a quest that belongs to this hunter, or 404."""
+
+    return get_object_or_404(Quest, id=quest_id, user=request.user)
+
+
+@require_feature(FEATURE_TODAY)
+def quest_detail(request, quest_id):
+    """Show one quest, and the exercise rows when it is a workout."""
+
+    quest = _owned_quest(request, quest_id)
+    items = list(quest.workout_items()) if quest.is_workout else []
+    done_count = sum(1 for item in items if item.is_done)
+    return render(
+        request,
+        "quests/quest_detail.html",
+        {
+            "quest": quest,
+            "workout_items": items,
+            "workout_done": done_count,
+            "workout_total": len(items),
+            "workout_ready": quest.workout_ready_to_complete(),
+        },
+    )
+
+
+@require_feature(FEATURE_TODAY)
+def edit_quest(request, quest_id):
+    """Edit a quest and, when it is a workout, its ordered exercises."""
+
+    quest = _owned_quest(request, quest_id)
+    if request.method == "POST":
+        form = QuestForm(request.POST, instance=quest, user=request.user)
+        if form.is_valid():
+            quest = form.save()
+            links = sync_quest_exercises(quest, request.POST)
+            if quest.is_workout and not links:
+                messages.error(
+                    request,
+                    "Pick at least one exercise for a workout quest.",
+                )
+            else:
+                return redirect("quest_detail", quest_id=quest.id)
+    else:
+        form = QuestForm(instance=quest, user=request.user)
+
+    existing_links = {item.exercise_id: item for item in quest.workout_items()}
+    selected_ids = [str(exercise_id) for exercise_id in existing_links]
+    if request.method == "POST":
+        selected_ids = request.POST.getlist("exercise_ids")
+    return render(
+        request,
+        "quests/edit_quest.html",
+        {
+            "form": form,
+            "quest": quest,
+            "exercise_rows": _exercise_form_rows(
+                selected_ids=selected_ids,
+                existing_links=existing_links,
+                post_data=request.POST if request.method == "POST" else None,
+            ),
+        },
+    )
+
+
+@require_feature(FEATURE_TODAY)
+def exercise_card(request, quest_id, item_id):
+    """System-window card for one exercise on a workout quest."""
+
+    quest = _owned_quest(request, quest_id)
+    item = get_object_or_404(
+        QuestExercise,
+        id=item_id,
+        quest=quest,
+    )
+    return render(
+        request,
+        "quests/exercise_card.html",
+        {"quest": quest, "item": item, "exercise": item.exercise},
+    )
+
+
+@require_feature(FEATURE_TODAY)
+def toggle_quest_exercise(request, quest_id, item_id):
+    """Tick or untick one exercise on a workout quest."""
+
+    if request.method != "POST":
+        return redirect("quest_detail", quest_id=quest_id)
+
+    quest = _owned_quest(request, quest_id)
+    item = get_object_or_404(QuestExercise, id=item_id, quest=quest)
+    item.is_done = not item.is_done
+    item.save(update_fields=["is_done"])
+    next_page = request.POST.get("next") or ""
+    if next_page == "card":
+        return redirect("exercise_card", quest_id=quest.id, item_id=item.id)
+    return redirect("quest_detail", quest_id=quest.id)
+
+
+@require_feature(FEATURE_TODAY)
+def start_mobility_session(request):
+    """Create today's quick Mobility flow rest-day workout."""
+
+    if request.method != "POST":
+        return redirect("today_schedule")
+
+    quest = create_mobility_session(request.user)
+    return redirect("quest_detail", quest_id=quest.id)

@@ -109,6 +109,8 @@ def collect_goal_stats(user, goal):
     if linked.exists():
         quests_kept = linked.filter(is_completed=True).count()
         quests_missed = linked.filter(is_completed=False).count()
+        workouts_kept = linked.filter(is_workout=True, is_completed=True).count()
+        workouts_missed = linked.filter(is_workout=True, is_completed=False).count()
         quest_scope = "linked"
         judgment_qs = GoalJudgment.objects.filter(user=user).filter(
             models_q_goal_or_linked(goal, linked)
@@ -121,6 +123,8 @@ def collect_goal_stats(user, goal):
         )
         quests_kept = period.filter(is_completed=True).count()
         quests_missed = period.filter(is_completed=False).count()
+        workouts_kept = period.filter(is_workout=True, is_completed=True).count()
+        workouts_missed = period.filter(is_workout=True, is_completed=False).count()
         quest_scope = "period"
         judgment_qs = GoalJudgment.objects.filter(
             user=user,
@@ -136,6 +140,8 @@ def collect_goal_stats(user, goal):
         "days_taken": days_taken,
         "quests_kept": quests_kept,
         "quests_missed": quests_missed,
+        "workouts_kept": workouts_kept,
+        "workouts_missed": workouts_missed,
         "quest_scope": quest_scope,
         "judgments_pass": judgment_qs.filter(
             verdict=GoalJudgment.VERDICT_PASS
@@ -189,6 +195,8 @@ def fallback_verdict(stats):
     days = int(stats.get("days_taken") or 0)
     kept = int(stats.get("quests_kept") or 0)
     missed = int(stats.get("quests_missed") or 0)
+    workouts_kept = int(stats.get("workouts_kept") or 0)
+    workouts_missed = int(stats.get("workouts_missed") or 0)
     title = (stats.get("goal_title") or "this goal").strip()
     if days <= 0:
         opening = "I have weighed this day."
@@ -200,6 +208,7 @@ def fallback_verdict(stats):
     missed_word = "quest" if missed == 1 else "quests"
     return (
         f"{opening} {kept} {kept_word} kept, {missed} {missed_word} broken, "
+        f"{workouts_kept} workouts kept, {workouts_missed} workouts missed, "
         f"for {title}. The record is written. Rise, hunter."
     )
 

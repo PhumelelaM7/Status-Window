@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ exercise.name }} — Status Window{% endblock %}
+
+{% block content %}
+<div class="hud-frame exercise-card system-boot">
+    <span class="hud-corners" aria-hidden="true"></span>
+    <!-- Window header stays small. The Push-up graphic already
+         carries its own [ EXERCISE ] PUSH-UP title. -->
+    <p class="hud-title exercise-card-kicker">[ EXERCISE ]</p>
+    <div class="auth-rule"></div>
+
+    {% if exercise.has_image %}
+        <img class="exercise-card-image"
+             src="{% static exercise.image_path %}"
+             alt="{{ exercise.name }}">
+    {% else %}
+        <div class="exercise-card-placeholder">
+            <span class="exercise-glyph exercise-glyph-lg" aria-hidden="true">{{ exercise.category_glyph }}</span>
+            <p class="exercise-card-placeholder-name">{{ exercise.name }}</p>
+            <p class="exercise-card-placeholder-cat">{{ exercise.get_category_display }}</p>
+        </div>
+        <p class="exercise-card-name">{{ exercise.name }}</p>
+    {% endif %}
+
+    <p class="exercise-muscles exercise-muscles-live">{{ exercise.primary_muscles }}</p>
+    <p class="exercise-dose">{{ item.dose_label }}</p>
+    <p class="exercise-rest">Rest {{ exercise.rest_seconds }}s</p>
+
+    <p class="briefing-kicker">FORM</p>
+    <ul class="exercise-tips">
+        {% for tip in exercise.form_tip_list %}
+            <li>{{ tip }}</li>
+        {% endfor %}
+    </ul>
+
+    <div class="exercise-card-actions">
+        <form method="post" action="{% url 'toggle_quest_exercise' quest.id item.id %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="card">
+            <button type="submit" class="btn-block">
+                {% if item.is_done %}[ UNDONE ]{% else %}[ DONE ]{% endif %}
+            </button>
+        </form>
+        <a class="btn-ghost btn-block exercise-back" href="{% url 'quest_detail' quest.id %}">[ BACK ]</a>
+    </div>
+</div>
+{% endblock %}

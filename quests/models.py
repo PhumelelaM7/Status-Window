@@ -2,6 +2,99 @@ from django.db import models
 from goals.models import Goal
 from datetime import time
 from django.contrib.auth.models import User
+from django.contrib.staticfiles.finders import find
+from django.utils.text import slugify
+
+
+class Exercise(models.Model):
+    """One movement in the shared workout library.
+
+    Exercises are global, not per-user. A workout quest links to
+    these rows through QuestExercise so each session can set its
+    own sets, reps or seconds, and done flag.
+    """
+
+    PUSH = "push"
+    PULL = "pull"
+    LEGS = "legs"
+    CORE = "core"
+    MOBILITY = "mobility"
+    CARDIO = "cardio"
+    CATEGORY_CHOICES = [
+        (PUSH, "Push"),
+        (PULL, "Pull"),
+        (LEGS, "Legs"),
+        (CORE, "Core"),
+        (MOBILITY, "Mobility"),
+        (CARDIO, "Cardio"),
+    ]
+    CATEGORY_GLYPHS = {
+        PUSH: "▲",
+        PULL: "▼",
+        LEGS: "◆",
+        CORE: "■",
+        MOBILITY: "○",
+        CARDIO: "●",
+    }
+
+    name = models.CharField(max_length=80)
+    slug = models.SlugField(max_length=80, unique=True)
+    category = models.CharField(max_length=12, choices=CATEGORY_CHOICES)
+    # Short comma-separated list, shown as live text on the card.
+    primary_muscles = models.CharField(max_length=120)
+    default_sets = models.PositiveIntegerField(default=3)
+    default_reps = models.PositiveIntegerField(blank=True, null=True)
+    default_seconds = models.PositiveIntegerField(blank=True, null=True)
+    rest_seconds = models.PositiveIntegerField(default=60)
+    # Two or three cues, one per line.
+    form_tips = models.TextField()
+    # Optional static path, for example img/exercises/push-up.jpg.
+    image_path = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+    def save(self, *args, **kwargs):
+        """Fill a blank slug from the exercise name."""
+
+        if not self.slug:
+            self.slug = slugify(self.name)
+        super().save(*args, **kwargs)
+
+    @property
+    def category_glyph(self):
+        """System-window glyph for this exercise's category."""
+
+        return self.CATEGORY_GLYPHS.get(self.category, "◇")
+
+    @property
+    def form_tip_list(self):
+        """Form tips as a list of non-empty lines."""
+
+        return [line.strip() for line in (self.form_tips or "").splitlines() if line.strip()]
+
+    @property
+    def has_image(self):
+        """True when image_path is set and the static file is present."""
+
+        if not self.image_path:
+            return False
+        return bool(find(self.image_path))
+
+    def dose_label(self, sets=None, reps=None, seconds=None):
+        """Phone-friendly sets × reps or sets × seconds label."""
+
+        sets = self.default_sets if sets is None else sets
+        reps = self.default_reps if reps is None else reps
+        seconds = self.default_seconds if seconds is None else seconds
+        if seconds:
+            return f"{sets} × {seconds}s"
+        if reps:
+            return f"{sets} × {reps}"
+        return f"{sets} sets"
 
 
 class Quest(models.Model):
@@ -107,6 +200,28 @@ class Quest(models.Model):
     # Free-text notes the user can attach to this quest
     notes = models.TextField(blank=True)
 
+    # Workout quests are the daily training anchor. They always
+    # count as Essential and complete only after every linked
+    # exercise is ticked.
+    is_workout = models.BooleanField(
+        default=False,
+        verbose_name="Workout quest",
+        help_text=(
+            "Tick this to make the quest a workout. Workout quests "
+            "always count as Essential and need every exercise done."
+        ),
+    )
+
+    # Stops a missed workout from opening the Penalty Zone twice.
+    workout_penalty_applied = models.BooleanField(default=False)
+
+    exercises = models.ManyToManyField(
+        Exercise,
+        through="QuestExercise",
+        related_name="quests",
+        blank=True,
+    )
+
     class Meta:
         # Default ordering whenever we query Quest without
         # specifying our own .order_by()
@@ -114,6 +229,66 @@ class Quest(models.Model):
 
     def __str__(self):
         return f"{self.title} ({self.scheduled_date})"
+
+    def save(self, *args, **kwargs):
+        """Workout quests always sit in the Essential tier."""
+
+        if self.is_workout:
+            self.category = self.ESSENTIAL
+        super().save(*args, **kwargs)
+
+    def workout_items(self):
+        """Ordered exercise rows for this workout quest."""
+
+        return self.workout_exercises.select_related("exercise").order_by(
+            "order", "id"
+        )
+
+    def workout_ready_to_complete(self):
+        """True when this is not a workout, or every exercise is done."""
+
+        if not self.is_workout:
+            return True
+        items = self.workout_exercises.all()
+        if not items.exists():
+            return False
+        return not items.filter(is_done=False).exists()
+
+
+class QuestExercise(models.Model):
+    """One exercise on a workout quest, with its own dose and done flag."""
+
+    quest = models.ForeignKey(
+        Quest,
+        on_delete=models.CASCADE,
+        related_name="workout_exercises",
+    )
+    exercise = models.ForeignKey(
+        Exercise,
+        on_delete=models.CASCADE,
+        related_name="quest_links",
+    )
+    order = models.PositiveIntegerField(default=0)
+    sets = models.PositiveIntegerField(default=3)
+    reps = models.PositiveIntegerField(blank=True, null=True)
+    seconds = models.PositiveIntegerField(blank=True, null=True)
+    is_done = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["order", "id"]
+        unique_together = ("quest", "exercise")
+
+    def __str__(self):
+        return f"{self.quest.title}: {self.exercise.name}"
+
+    def dose_label(self):
+        """Sets × reps or sets × seconds for this quest row."""
+
+        return self.exercise.dose_label(
+            sets=self.sets,
+            reps=self.reps,
+            seconds=self.seconds,
+        )
 
 
 class DaySchedule(models.Model):

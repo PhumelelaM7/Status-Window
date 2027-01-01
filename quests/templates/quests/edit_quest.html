@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Quest — Status Window{% endblock %}
+
+{% block content %}
+    <div class="hud-frame">
+        <span class="hud-corners" aria-hidden="true"></span>
+        <p class="hud-title">[ EDIT QUEST ]</p>
+        <div class="auth-rule"></div>
+        {% if messages %}
+            {% for message in messages %}
+                <p class="flash-message">{{ message }}</p>
+            {% endfor %}
+        {% endif %}
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            {% include "quests/_workout_fields.html" %}
+            <button type="submit" class="btn-block">Save Quest</button>
+        </form>
+    </div>
+    <p><a class="page-back" href="{% url 'quest_detail' quest.id %}">← Back to quest</a></p>
+{% endblock %}

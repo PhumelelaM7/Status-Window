@@ -22,6 +22,33 @@ class SignUpForm(UserCreationForm):
         fields = ["username", "email", "password1", "password2"]
 
 
+WEEKDAY_CHOICES = (
+    ("0", "Monday"),
+    ("1", "Tuesday"),
+    ("2", "Wednesday"),
+    ("3", "Thursday"),
+    ("4", "Friday"),
+    ("5", "Saturday"),
+    ("6", "Sunday"),
+)
+
+
+class RestDaysForm(forms.Form):
+    """Multi-select of weekly rest days on the Status page."""
+
+    rest_days = forms.MultipleChoiceField(
+        choices=WEEKDAY_CHOICES,
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+        label="Weekly rest days",
+    )
+
+    def cleaned_rest_days(self):
+        """Return selected weekdays as sorted ints."""
+
+        return sorted(int(value) for value in self.cleaned_data.get("rest_days") or [])
+
+
 class DisplayNameForm(forms.ModelForm):
     """Edit only the friendly name on the current user's Profile.
 

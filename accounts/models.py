@@ -97,6 +97,28 @@ class Profile(models.Model):
         default=RANK_E,
     )
 
+    # Weekday numbers matching date.weekday(): Monday=0 ... Sunday=6.
+    # Empty means no weekly rest days.
+    rest_days = models.JSONField(default=list, blank=True)
+
+    def rest_weekday_set(self):
+        """Return this hunter's rest weekdays as a set of ints."""
+
+        days = set()
+        for value in self.rest_days or []:
+            try:
+                day = int(value)
+            except (TypeError, ValueError):
+                continue
+            if 0 <= day <= 6:
+                days.add(day)
+        return days
+
+    def is_rest_day(self, day):
+        """True when `day` falls on a configured weekly rest day."""
+
+        return day.weekday() in self.rest_weekday_set()
+
     def adjust_points(self, delta):
         """Add or subtract points, and never let the total go below zero.
 

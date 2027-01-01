@@ -10,6 +10,7 @@
         <form method="post">
             {% csrf_token %}
             {{ form.as_p }}
+            {% include "quests/_workout_fields.html" %}
             <button type="submit" class="btn-block">Save Quest</button>
         </form>
     </div>

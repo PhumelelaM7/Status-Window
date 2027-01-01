@@ -87,6 +87,7 @@ status-window-python/
 │   ├── css/style.css        # Solo Leveling System HUD theme
 │   ├── css/focus.css        # focus-mode page only
 │   ├── img/mitoshi-portrait.jpg
+│   ├── img/exercises/push-up.jpg
 │   └── js/                  # quest-watcher.js, focus.js
 ├── main.py, statuswindow.kv # legacy Kivy version (kept on master; can be removed here)
 └── README.md

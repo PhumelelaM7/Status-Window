@@ -31,7 +31,10 @@
 
     <div class="quest-body">
         <div class="quest-title-row">
-            <span class="quest-title">{{ row.quest.title }}</span>
+            <a class="quest-title" href="{% url 'quest_detail' row.quest.id %}">{{ row.quest.title }}</a>
+            {% if row.quest.is_workout %}
+                <span class="daily-badge">WORKOUT</span>
+            {% endif %}
             {% if row.quest.is_daily_report %}
                 <span class="daily-badge">DAILY</span>
             {% endif %}
@@ -85,6 +88,10 @@
                 <span class="focus-link locked-inline">▶ Focus [ LOCK ]</span>
                 {% endif %}
             {% endif %}
+
+            <a href="{% url 'edit_quest' row.quest.id %}" class="reschedule-link">
+                ✎ Edit
+            </a>
 
             {% if not row.quest.is_failed %}
                 <a href="{% url 'reschedule_quest' row.quest.id %}" class="reschedule-link">
