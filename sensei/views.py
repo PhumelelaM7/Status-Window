@@ -54,6 +54,7 @@ from .onboarding import (
 )
 from .reckoning import hud_context as reckoning_hud_context
 from .reckoning import record_answer, submit_reckoning
+from .briefing import SESSION_BRIEFING_CONTINUE, apply_essential_pick
 
 
 def _wants_json(request):
@@ -564,3 +565,28 @@ def reckoning_submit(request):
             f"[ THE RECKONING ] {row.mitoshi_reply} +{row.xp_awarded} XP.",
         )
     return redirect("sensei_hud")
+
+
+def _briefing_pick_redirect(request):
+    """Return to the page that hosted the briefing, or Today."""
+
+    nxt = (request.POST.get("next") or "").strip()
+    if nxt.startswith("/") and not nxt.startswith("//"):
+        return redirect(nxt)
+    return redirect("today_schedule")
+
+
+@login_required
+@require_POST
+def briefing_essential_pick(request):
+    """Record Mitoshi's morning Essential pick, then continue the briefing."""
+
+    skipped = (request.POST.get("skip") or "") == "1"
+    apply_essential_pick(
+        request.user,
+        selected_ids=request.POST.getlist("essential_ids"),
+        skipped=skipped,
+    )
+    request.session[SESSION_BRIEFING_CONTINUE] = True
+    request.session.modified = True
+    return _briefing_pick_redirect(request)

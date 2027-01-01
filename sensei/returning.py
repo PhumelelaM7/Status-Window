@@ -12,8 +12,8 @@ from django.contrib.auth.signals import user_logged_in
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
-from quests.models import DaySchedule, Quest
-from quests.scheduling import compute_streak
+from quests.models import Quest
+from quests.scheduling import essential_streak_for
 
 from .services import get_active_restriction
 
@@ -137,15 +137,10 @@ def quest_status_line(user, today=None):
 
 
 def current_streak(user, today=None):
-    """Current cleared-day streak, matching Today and Status."""
+    """Current Essential-day streak, matching Today and Status."""
 
     today = today or timezone.localdate()
-    cleared = set(
-        DaySchedule.objects.filter(user=user, is_cleared=True).values_list(
-            "date", flat=True
-        )
-    )
-    return compute_streak(cleared, today)
+    return essential_streak_for(user, today)
 
 
 def build_return_notice(user, previous_login):

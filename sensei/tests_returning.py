@@ -105,6 +105,14 @@ class ReturnNoticeLoginTests(TestCase):
             user=self.user,
             title="Open drill",
             scheduled_date=timezone.localdate(),
+            category=Quest.FLEXIBLE,
+        )
+        Quest.objects.create(
+            user=self.user,
+            title="Kept essential",
+            scheduled_date=timezone.localdate(),
+            category=Quest.ESSENTIAL,
+            is_completed=True,
         )
         DaySchedule.objects.create(
             user=self.user,
@@ -115,7 +123,7 @@ class ReturnNoticeLoginTests(TestCase):
         response = self._login()
         self.assertContains(response, "AWAY 4 DAYS")
         self.assertContains(response, "Cultivation needs consistency")
-        self.assertContains(response, "1 quest remains. 0 done.")
+        self.assertContains(response, "1 quest remains. 1 done.")
         self.assertContains(response, "STREAK ×1")
 
     def test_penalty_zone_variant(self):

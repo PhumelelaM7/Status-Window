@@ -30,4 +30,9 @@ urlpatterns = [
     path("onboarding/adjust/", views.onboarding_adjust, name="sensei_onboarding_adjust"),
     path("reckoning/answer/", views.reckoning_answer, name="sensei_reckoning_answer"),
     path("reckoning/submit/", views.reckoning_submit, name="sensei_reckoning_submit"),
+    path(
+        "briefing/essentials/",
+        views.briefing_essential_pick,
+        name="briefing_essential_pick",
+    ),
 ]

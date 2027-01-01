@@ -107,10 +107,9 @@ def attach_quest_end_datetimes(rows, scheduled_date):
 def compute_streak(cleared_dates, today):
     """Count consecutive cleared days ending today, walking backward.
 
-    cleared_dates should be a set (or any container supporting `in`)
-    of date objects that have been marked cleared. If today itself
-    isn't cleared yet, the streak is 0 — clearing today is what
-    extends yesterday's streak by one.
+    Kept for callers that still pass a cleared-date set. The live
+    daily streak now uses essential_streak_for(), which counts a
+    day only when every Essential quest scheduled that day is done.
     """
 
     # Running count of consecutive cleared days found so far
@@ -152,6 +151,204 @@ def compute_highest_streak(cleared_dates):
             current = 1
 
     return best
+
+
+def streak_days_label(streak):
+    """Human streak count matching the briefing STREAK section."""
+
+    count = max(0, int(streak or 0))
+    if count == 1:
+        return "1 day"
+    return f"{count} days"
+
+
+def essential_quest_counts_as_done(quest):
+    """True when this Essential quest should not break the day streak.
+
+    Completed quests count. A workout whose only unfinished
+    exercises are pain-flagged also counts, matching the Penalty
+    Zone skip. A workout that is ready to complete counts even if
+    the hunter has not tapped Complete yet.
+    """
+
+    if quest is None:
+        return False
+    if quest.is_completed:
+        return True
+    if not quest.is_workout:
+        return False
+    from .toughness import workout_blocked_only_by_pain
+
+    if workout_blocked_only_by_pain(quest):
+        return True
+    return quest.workout_ready_to_complete()
+
+
+def essential_quests_for_day(user, day):
+    """Enabled Essential quests scheduled for this hunter on `day`."""
+
+    from .models import Quest
+
+    return Quest.objects.filter(
+        user=user,
+        scheduled_date=day,
+        is_enabled=True,
+        category=Quest.ESSENTIAL,
+    )
+
+
+def unfinished_essential_quests(user, day):
+    """Essential quests on `day` that still block the daily streak."""
+
+    return [
+        quest
+        for quest in essential_quests_for_day(user, day)
+        if not essential_quest_counts_as_done(quest)
+    ]
+
+
+def unfinished_essential_count(user, day):
+    """How many Essential quests on `day` are still unfinished."""
+
+    return len(unfinished_essential_quests(user, day))
+
+
+def day_counts_for_essential_streak(user, day):
+    """True when this day adds one to the daily streak.
+
+    A day counts only when it had at least one Essential quest and
+    every one of those quests is done. Empty days hold the streak
+    without adding to it.
+    """
+
+    quests = list(essential_quests_for_day(user, day))
+    if not quests:
+        return False
+    return all(essential_quest_counts_as_done(quest) for quest in quests)
+
+
+def day_holds_essential_streak(user, day):
+    """True when this day does not break the daily streak.
+
+    Rest days are free. Days with zero Essential quests also hold.
+    A training day holds only when every Essential is done.
+    """
+
+    from .workouts import is_rest_day
+
+    if unfinished_essential_count(user, day) == 0:
+        return True
+    return is_rest_day(user, day)
+
+
+def _hunter_start_date(user):
+    """Local calendar date the hunter's account began."""
+
+    from django.utils import timezone
+
+    joined = getattr(user, "date_joined", None)
+    if joined is None:
+        return None
+    if timezone.is_aware(joined):
+        return timezone.localtime(joined).date()
+    return joined.date() if hasattr(joined, "date") else joined
+
+
+def _streak_walk_start(user, today):
+    """Earliest date the daily streak should inspect."""
+
+    from .models import Quest
+
+    start = _hunter_start_date(user) or today
+    earliest = (
+        Quest.objects.filter(user=user)
+        .order_by("scheduled_date")
+        .values_list("scheduled_date", flat=True)
+        .first()
+    )
+    if earliest is not None and earliest < start:
+        return earliest
+    return start
+
+
+def essential_streak_for(user, today=None):
+    """Current daily streak from Essential completion, walking backward.
+
+    Rest days and days with no Essential quests hold the run
+    without adding to it. If today still has unfinished Essentials
+    on a training day, the count starts from yesterday so a morning
+    view can show a live run.
+    """
+
+    from django.utils import timezone
+
+    today = today or timezone.localdate()
+    start = _streak_walk_start(user, today)
+    if day_holds_essential_streak(user, today):
+        cursor = today
+    else:
+        cursor = today - timedelta(days=1)
+
+    streak = 0
+    for _ in range(4000):
+        if cursor < start:
+            break
+        if day_counts_for_essential_streak(user, cursor):
+            streak += 1
+            cursor -= timedelta(days=1)
+            continue
+        if day_holds_essential_streak(user, cursor):
+            cursor -= timedelta(days=1)
+            continue
+        break
+    return streak
+
+
+def highest_essential_streak_for(user, today=None):
+    """Longest Essential-day streak this hunter has already reached."""
+
+    from django.utils import timezone
+
+    today = today or timezone.localdate()
+    start = _streak_walk_start(user, today)
+    best = 0
+    current = 0
+    cursor = start
+    for _ in range(4000):
+        if cursor > today:
+            break
+        if day_counts_for_essential_streak(user, cursor):
+            current += 1
+            if current > best:
+                best = current
+        elif day_holds_essential_streak(user, cursor):
+            pass
+        else:
+            current = 0
+        cursor += timedelta(days=1)
+    return best
+
+
+def streak_reset_line(user, today=None):
+    """System line for Today when yesterday broke the daily streak."""
+
+    from django.utils import timezone
+
+    today = today or timezone.localdate()
+    yesterday = today - timedelta(days=1)
+    start = _streak_walk_start(user, today)
+    if yesterday < start:
+        return ""
+    if day_holds_essential_streak(user, yesterday):
+        return ""
+    count = unfinished_essential_count(user, yesterday)
+    if count <= 0:
+        return ""
+    noun = "quest" if count == 1 else "quests"
+    return (
+        f"[ SYSTEM ] Streak reset: {count} Essential {noun} "
+        "left unfinished yesterday."
+    )
 
 
 def compute_progress(quests):

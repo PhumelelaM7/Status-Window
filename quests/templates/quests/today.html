@@ -90,8 +90,11 @@
             <span class="hud-corners" aria-hidden="true"></span>
             <div class="daily-hud-top">
                 <p class="hud-title">[ DAILY QUEST ]</p>
-                <p class="streak-badge">STREAK ×{{ streak }} · TRAIN ×{{ workout_streak }}</p>
+                <p class="streak-badge">STREAK {{ streak_label }} · TRAIN {{ workout_streak_label }}</p>
             </div>
+            {% if is_today and streak_reset %}
+                <p class="streak-reset-line">{{ streak_reset }}</p>
+            {% endif %}
 
             <div class="date-nav">
                 <a href="{% url 'today_schedule_dated' previous_date.year previous_date.month previous_date.day %}"

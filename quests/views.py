@@ -15,8 +15,10 @@ from .forms import QuestForm
 from .scheduling import (
     attach_quest_end_datetimes,
     compute_schedule,
-    compute_streak,
     compute_progress,
+    essential_streak_for,
+    streak_days_label,
+    streak_reset_line,
 )
 from .workouts import (
     NO_TRAINING_PROMPT,
@@ -217,18 +219,11 @@ def today_schedule(request, year=None, month=None, day=None):
         and not day_schedule.day_started
     )
 
-    # Build the set of cleared dates, scoped to this user only —
-    # someone else's streak shouldn't affect yours
-    cleared_dates = set(
-        DaySchedule.objects.filter(
-            is_cleared=True, user=request.user
-        ).values_list("date", flat=True)
-    )
-
     # Streak is always computed from actual today, not the day
     # being viewed — browsing to a past day shouldn't change it
-    streak = compute_streak(cleared_dates, timezone.localdate())
+    streak = essential_streak_for(request.user, timezone.localdate())
     workout_streak = workout_streak_for(request.user, timezone.localdate())
+    streak_reset = streak_reset_line(request.user, timezone.localdate()) if is_today_view else ""
     rest_day_today = is_today_view and is_rest_day(request.user, viewed_date)
     missing_workout = (
         is_today_view
@@ -252,6 +247,9 @@ def today_schedule(request, year=None, month=None, day=None):
         "progress": progress,
         "streak": streak,
         "workout_streak": workout_streak,
+        "streak_label": streak_days_label(streak),
+        "workout_streak_label": streak_days_label(workout_streak),
+        "streak_reset": streak_reset,
         "show_no_training_prompt": show_no_training_prompt,
         "show_rest_day_prompt": show_rest_day_prompt,
         "no_training_prompt": NO_TRAINING_PROMPT,

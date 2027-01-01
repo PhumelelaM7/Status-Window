@@ -54,7 +54,7 @@ CORE_FACT_KEYS = (
 SECTION_KEYWORDS = {
     "ranks": ("rank", "level", "status"),
     "xp_and_points": ("xp", "point", "points", "reward"),
-    "quests_and_tiers": ("quest", "quests", "today", "tier", "essential"),
+    "quests_and_tiers": ("quest", "quests", "today", "tier", "essential", "pick"),
     "workouts_are_the_backbone": ("workout", "train", "training", "exercise"),
     "workout_quests_and_rest_days": (
         "workout",

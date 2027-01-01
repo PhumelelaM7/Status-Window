@@ -48,6 +48,7 @@ class ProfileStatusTests(TestCase):
             user=self.user,
             title="Open quest",
             scheduled_date=today,
+            category=Quest.FLEXIBLE,
             is_completed=False,
         )
         # Another account's completed quest must not inflate the count.
@@ -86,6 +87,13 @@ class ProfileStatusTests(TestCase):
             is_cleared=True,
             day_started=True,
         )
+        Quest.objects.create(
+            user=self.user,
+            title="Yesterday essential",
+            scheduled_date=today - timedelta(days=1),
+            category=Quest.ESSENTIAL,
+            is_completed=True,
+        )
         DaySchedule.objects.create(
             user=self.other, date=today, is_cleared=True, day_started=True
         )
@@ -95,7 +103,7 @@ class ProfileStatusTests(TestCase):
         self.assertContains(response, "[ STATUS ]")
         self.assertContains(response, "+10 per quest completed · +50 per goal completed")
         self.assertContains(response, "320")
-        self.assertEqual(response.context["quests_completed"], 1)
+        self.assertEqual(response.context["quests_completed"], 2)
         self.assertEqual(response.context["goals_completed"], 1)
         self.assertEqual(response.context["days_cleared"], 2)
         self.assertEqual(response.context["streak"], 2)
