@@ -88,8 +88,23 @@ python manage.py createsuperuser   # skip if you will load your data in section 
 ```
 
 `collectstatic` copies CSS, JS and icons into `staticfiles/`. The app serves them
-itself through WhiteNoise, so you do **not** need a Static files mapping in the
-Web tab.
+itself through WhiteNoise, so you do **not** need a Static files mapping for
+`/static/`.
+
+Uploaded goal-proof images are different. They live in `MEDIA_ROOT` (`media/`
+in the project folder) and are served at `MEDIA_URL` (`/media/`). WhiteNoise
+does not serve that folder. On the **Web** tab, add a Static files mapping:
+
+- URL: `/media/`
+- Directory: `/home/statuswindow/Status-Window/media/`
+
+Create the folder first if it is missing:
+
+```bash
+mkdir -p /home/statuswindow/Status-Window/media
+```
+
+Without that mapping, proof images on a goal’s report history will 404.
 
 ## 6. Create the web app (Web tab)
 
@@ -135,6 +150,7 @@ git pull
 pip install -r /tmp/req-server.txt   # only when requirements.txt changed
 python manage.py migrate
 python manage.py collectstatic --noinput
+mkdir -p media
 ```
 
 Then click **Reload** on the Web tab.

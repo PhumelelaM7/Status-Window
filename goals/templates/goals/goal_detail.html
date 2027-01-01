@@ -3,12 +3,21 @@
 {% block title %}{{ goal.title }} — Status Window{% endblock %}
 
 {% block content %}
+    {% if messages %}
+        {% for message in messages %}
+            <p class="flash-message">{{ message }}</p>
+        {% endfor %}
+    {% endif %}
+
     <div class="hud-frame">
         <span class="hud-corners" aria-hidden="true"></span>
         <p class="hud-title">[ GOAL ]</p>
         <div class="auth-rule"></div>
         <h1 class="page-title" style="font-size: 1.2rem; letter-spacing: 0.06em;">{{ goal.title }}</h1>
         <p><strong>Term:</strong> {{ goal.get_term_display }}</p>
+        {% if goal.is_major %}
+            <p class="report-major">[ MAJOR GOAL ] Proof is required to complete.</p>
+        {% endif %}
         <p><strong>Why it matters:</strong> {{ goal.why_it_matters }}</p>
         <p><strong>Success looks like:</strong> {{ goal.success_definition }}</p>
 
@@ -28,18 +37,26 @@
             </p>
         {% endif %}
 
-        <form method="post" action="{% url 'toggle_goal_complete' goal.id %}">
-            {% csrf_token %}
-            {% if goal.is_completed %}
+        <p><a href="{% url 'edit_goal' goal.id %}">Edit goal</a></p>
+
+        {% if goal.is_completed %}
+            <form method="post" action="{% url 'toggle_goal_complete' goal.id %}">
+                {% csrf_token %}
                 <button type="submit" class="complete-btn done btn-block">
                     Completed (click to undo)
                 </button>
-            {% else %}
-                <button type="submit" class="complete-btn btn-block">
-                    Mark Goal Complete
-                </button>
+            </form>
+        {% else %}
+            {% if precheck_message %}
+                <p class="flash-message report-block">{{ precheck_message }}</p>
             {% endif %}
-        </form>
+            {% if cooldown_message %}
+                <p class="flash-message report-block">{{ cooldown_message }}</p>
+            {% endif %}
+            <a class="complete-btn btn-block report-complete-link" href="{% url 'report_goal_complete' goal.id %}">
+                Complete
+            </a>
+        {% endif %}
     </div>
 
     <h2>Linked Quests</h2>
@@ -67,6 +84,40 @@
     {% else %}
         <p>No quests linked to this goal yet.</p>
     {% endif %}
+
+    <div class="hud-frame report-history">
+        <span class="hud-corners" aria-hidden="true"></span>
+        <p class="hud-title">[ REPORT HISTORY ]</p>
+        <div class="auth-rule"></div>
+        {% if reports %}
+            <ul class="report-history-list">
+                {% for report in reports %}
+                    <li class="report-history-item verdict-{{ report.verdict }}">
+                        <p class="verdict-stamp verdict-stamp-{{ report.verdict }}">
+                            {{ report.verdict|upper }}
+                            · {{ report.created_at|date:"Y-m-d H:i" }}
+                        </p>
+                        <p>{{ report.text }}</p>
+                        <p class="sensei-help">{{ report.reason }}</p>
+                        {% if report.missing %}
+                            <p class="report-missing"><strong>Missing:</strong> {{ report.missing }}</p>
+                        {% endif %}
+                        {% if report.proof_url %}
+                            <p>Proof URL: {{ report.proof_url }}</p>
+                        {% endif %}
+                        {% if report.proof_image %}
+                            <p><a href="{{ report.proof_image.url }}">Proof image</a></p>
+                        {% endif %}
+                        {% if report.honesty_admitted %}
+                            <p class="honesty-note">Honesty admitted. Honesty is never punished harder than a lie caught.</p>
+                        {% endif %}
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p>No reports to Mitoshi yet.</p>
+        {% endif %}
+    </div>
 
     <p><a class="page-back" href="{% url 'goal_list' %}">← Back to all goals</a></p>
 {% endblock %}

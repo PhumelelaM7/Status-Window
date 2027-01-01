@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Goal — Status Window{% endblock %}
+
+{% block content %}
+    <div class="hud-frame">
+        <span class="hud-corners" aria-hidden="true"></span>
+        <p class="hud-title">[ EDIT GOAL ]</p>
+        <div class="auth-rule"></div>
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit" class="btn-block">Save Goal</button>
+        </form>
+    </div>
+
+    <p><a class="page-back" href="{% url 'goal_detail' goal.id %}">← Back to goal</a></p>
+{% endblock %}

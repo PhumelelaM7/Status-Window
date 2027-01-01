@@ -1,5 +1,23 @@
+import os
+import uuid
+
 from django.db import models
 from django.contrib.auth.models import User
+
+
+def goal_proof_upload_to(instance, filename):
+    """Store proof under MEDIA with a per-user path and a random name.
+
+    The original filename is discarded so a hunter cannot smuggle a
+    path or a misleading extension into storage. The real type is
+    already checked from file content before this runs.
+    """
+
+    ext = os.path.splitext(filename or "")[1].lower()
+    if ext not in {".jpg", ".jpeg", ".png", ".webp"}:
+        ext = ".jpg"
+    user_id = instance.user_id or getattr(instance.goal, "user_id", "unknown")
+    return f"goal_proofs/{user_id}/{uuid.uuid4().hex}{ext}"
 
 
 class Goal(models.Model):
@@ -55,6 +73,69 @@ class Goal(models.Model):
     # (e.g. abandoned), so this tracks genuine success specifically.
     is_completed = models.BooleanField(default=False)
 
+    # Major goals need proof (an image and/or a URL) before Mitoshi
+    # will even look at the completion report.
+    is_major = models.BooleanField(
+        default=False,
+        verbose_name="Major goal",
+        help_text="Major goals require proof when you report completion to Mitoshi.",
+    )
+
     def __str__(self):
         # Shown in the Django admin panel and shell for readability
         return self.title
+
+
+class GoalCompletionReport(models.Model):
+    """One hunter report asking Mitoshi to approve a goal completion.
+
+    Every submission is stored, including partial and fail verdicts.
+    Proof files live under MEDIA. Flags are computed by Django, never
+    by the LLM. The LLM may propose a verdict; Django applies rewards.
+    """
+
+    VERDICT_PASS = "pass"
+    VERDICT_PARTIAL = "partial"
+    VERDICT_FAIL = "fail"
+    VERDICT_CHOICES = [
+        (VERDICT_PASS, "Pass"),
+        (VERDICT_PARTIAL, "Partial"),
+        (VERDICT_FAIL, "Fail"),
+    ]
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="goal_completion_reports",
+    )
+    goal = models.ForeignKey(
+        Goal,
+        on_delete=models.CASCADE,
+        related_name="completion_reports",
+    )
+    text = models.TextField()
+    proof_image = models.FileField(
+        upload_to=goal_proof_upload_to,
+        blank=True,
+        null=True,
+    )
+    proof_url = models.URLField(blank=True)
+    honesty_admitted = models.BooleanField(default=False)
+    flags = models.JSONField(default=dict, blank=True)
+    verdict = models.CharField(max_length=8, choices=VERDICT_CHOICES)
+    reason = models.TextField(blank=True)
+    missing = models.TextField(blank=True)
+    used_fallback = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.user} {self.verdict} report for {self.goal_id}"
+
+    @property
+    def proof_present(self):
+        """True when this report stored an image, a URL, or both."""
+
+        return bool(self.proof_image) or bool(self.proof_url)

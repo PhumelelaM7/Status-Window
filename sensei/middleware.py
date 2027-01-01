@@ -8,6 +8,7 @@ from .thoth import pending_audience
 
 SKIP_PREFIXES = (
     "/static/",
+    "/media/",
     "/admin/",
     "/sensei/thoth/",
     "/sensei/welcome/",

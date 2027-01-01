@@ -1217,6 +1217,82 @@ button.action-btn-report {
     color: var(--ok);
 }
 
+a.complete-btn,
+a.report-complete-link {
+    display: block;
+    text-decoration: none;
+    background: linear-gradient(180deg, #1a6f8c, #0e4d66);
+    color: var(--text);
+    border: 1px solid var(--cyan);
+    padding: 12px 18px;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    box-shadow: 0 0 14px rgba(79, 216, 255, 0.28);
+}
+
+.report-goal-title {
+    font-family: var(--font-display);
+    letter-spacing: 0.08em;
+    margin: 12px 0 8px;
+}
+
+.report-major,
+.report-block {
+    color: var(--gold);
+}
+
+.honesty-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.honesty-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-transform: none;
+    letter-spacing: 0.04em;
+    font-family: var(--font-body);
+    font-size: 1rem;
+    color: var(--text);
+}
+
+.honesty-note {
+    color: var(--muted);
+    font-size: 0.95rem;
+}
+
+.verdict-stamp {
+    font-family: var(--font-display);
+    letter-spacing: 0.16em;
+    margin: 0;
+}
+
+.verdict-stamp-pass { color: var(--ok); }
+.verdict-stamp-partial { color: var(--gold); }
+.verdict-stamp-fail { color: var(--danger); }
+
+.report-missing {
+    border-left: 2px solid var(--gold);
+    padding-left: 10px;
+}
+
+.report-history-list {
+    margin-top: 8px;
+}
+
+.report-history-item p {
+    margin: 0 0 8px;
+}
+
+.report-window.panel-rise {
+    animation: rise-in 0.34s ease-out both;
+}
+
 /* ===== Bottom nav ===== */
 
 .bottom-nav {
@@ -3906,7 +3982,9 @@ a.quest-title {
 
 @media (prefers-reduced-motion: reduce) {
     .training-prompt,
-    .exercise-card {
+    .exercise-card,
+    .report-window,
+    .report-window.panel-rise {
         animation: none !important;
         opacity: 1;
         transform: none;

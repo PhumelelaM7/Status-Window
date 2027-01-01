@@ -49,7 +49,11 @@ Design guardrails: a streak is a measurement, not the objective. A missed quest 
 - Short-term and long-term goals with *why it matters*, *success definition*, and an optional **end date**.
 - **Fire-ring countdown** (days remaining, deadline today, or days overdue).
 - Goal detail page lists linked quests, with an **Unlink** button (the quest stays on its day).
-- **Mark Goal Complete** (also sets the goal inactive).
+- **Complete** opens **Report to Mitoshi**. The goal stays open until Mitoshi passes the report. Un-completing still reverses the 50 points and XP.
+- A report needs a specific write-up (40–1500 characters). Proof is an optional JPEG/PNG/WebP image (max 3 MB, checked by file content) and/or a URL. **Major** goals require proof.
+- Linked quests must be at least 70% complete, and the goal must be at least 24 hours old, before a report is accepted.
+- A **pass** awards the existing 50 points and XP and opens the Audience with Thoth. A **partial** leaves the goal open, awards +10 XP, and allows another report after 1 hour. A **fail** awards nothing. A second fail on the same goal within 7 days opens the Penalty Zone. The honesty checkbox (“I did not fully finish this goal”) caps the verdict at partial.
+- Report history is shown on the goal detail page.
 - Quests work on their own *or* as steps toward a goal. The link is optional.
 
 ### Accounts and multi-user
@@ -101,7 +105,8 @@ Business logic that does not need Django lives in plain functions (`scheduling.p
 
 | Model | Key fields |
 |-------|-----------|
-| `Goal` | `user`, `title`, `why_it_matters`, `success_definition`, `term` (short/long), `end_date`, `is_active`, `is_completed` |
+| `Goal` | `user`, `title`, `why_it_matters`, `success_definition`, `term` (short/long), `end_date`, `is_active`, `is_completed`, `is_major` |
+| `GoalCompletionReport` | `user`, `goal`, `text`, `proof_image`, `proof_url`, `flags`, `verdict`, `reason`, `missing`, `created_at` |
 | `Quest` | `user`, `title`, `goal` (optional), `category`, `scheduled_date`, `order`, `duration_minutes`, `start_time`, `anchor_time`, `is_enabled`, `is_completed`, `completed_at`, `is_failed`, `notes` |
 | `DaySchedule` | `user`, `date` (unique per user), `start_time`, `day_started`, `is_cleared`, `notes` |
 | `Profile` | `user` (one-to-one), `display_name`, `points`, `xp`, `level`, `rank` (E–S) |
@@ -158,7 +163,8 @@ Open `http://127.0.0.1:8000/`. Sign up at `/accounts/signup/` or log in at `/acc
 | `/start-my-day/`, `/clear-day/` | Commit to the day, clear the day |
 | `/quest/<id>/focus/` | Focus mode |
 | `/quest/<id>/reschedule/` | Reschedule date and time |
-| `/goals/`, `/goals/add/`, `/goals/<id>/` | Goal list, create, detail |
+| `/goals/`, `/goals/add/`, `/goals/<id>/`, `/goals/<id>/edit/` | Goal list, create, detail, edit |
+| `/goals/<id>/report/` | Report to Mitoshi (goal completion) |
 | `/accounts/login/`, `/accounts/signup/` | Authentication |
 | `/sensei/` | Mitoshi Sensei HUD, chat, judgment, Penalty Zone |
 | `/sensei/status/` | JSON hunter status and restriction snapshot |
@@ -208,6 +214,34 @@ Quest actions (complete, move, enable, notes, mark failed, unlink) are POST-only
 - **Project lives inside OneDrive.** Syncing can delay or lock file writes during development. Moving the project to a plain local folder (for example `C:\Dev\`) is recommended. It is already backed up via git.
 - **Legacy files.** `main.py`, `statuswindow.kv`, and `db.sqlite3` are leftovers from the earlier Kivy/SQLite versions and can be deleted from this branch.
 - **Unused view.** `set_start_time` and its URL remain from an earlier design. The Start My Day flow replaced the preset-time buttons.
+
+---
+
+## Media files (goal proof images)
+
+Uploaded proof images are stored under `MEDIA_ROOT` and served at `MEDIA_URL`.
+
+| Setting | Default |
+|---------|---------|
+| `MEDIA_URL` | `/media/` |
+| `MEDIA_ROOT` | `media/` in the project folder |
+
+Local `runserver` with `DJANGO_DEBUG=True` serves `/media/` itself. `media/` is git-ignored. Never commit uploaded proof images.
+
+### PythonAnywhere
+
+WhiteNoise serves collected static files. It does **not** serve uploaded media. After deploying this change:
+
+1. Keep serving `/static/` through WhiteNoise after `collectstatic`. A Static files mapping for `/static/` is optional.
+2. Add a **Static files** mapping for media:
+   - URL: `/media/`
+   - Directory: `/home/statuswindow/Status-Window/media/`
+3. Create the folder if needed: `mkdir -p /home/statuswindow/Status-Window/media`
+4. Reload the web app.
+
+If the account name or project path differs, point the directory at that checkout’s `media/` folder. Without this mapping, proof-image links on the goal history will 404.
+
+See also `docs/PYTHONANYWHERE.md`.
 
 ---
 
