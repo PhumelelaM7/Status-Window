@@ -4,6 +4,7 @@ from .models import (
     AnonymousCounselTurn,
     GoalJudgment,
     MindTrainingCompletion,
+    MorningBriefing,
     RestrictionState,
     SenseiMessage,
     ThothAudience,
@@ -17,3 +18,4 @@ admin.site.register(UnlockState)
 admin.site.register(AnonymousCounselTurn)
 admin.site.register(MindTrainingCompletion)
 admin.site.register(ThothAudience)
+admin.site.register(MorningBriefing)

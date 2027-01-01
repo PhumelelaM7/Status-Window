@@ -1,0 +1,91 @@
+{% load static %}
+<!-- Morning briefing: one System window per hunter per local day. -->
+<div class="briefing-overlay" id="morning-briefing" role="dialog" aria-modal="true" aria-labelledby="briefing-title">
+    <div class="hud-frame briefing-window system-boot" id="briefing-window">
+        <span class="hud-corners" aria-hidden="true"></span>
+        <span class="scanline" aria-hidden="true"></span>
+        <button type="button" class="briefing-close" id="briefing-close" aria-label="Close">
+            {% if briefing.return_notice %}[ DISMISS ]{% else %}×{% endif %}
+        </button>
+        <p class="hud-title" id="briefing-title">{{ briefing.system_line }}</p>
+        <div class="auth-rule"></div>
+
+        {% if briefing.return_notice %}
+            <p class="briefing-return-line">{{ briefing.return_notice.system_line }}</p>
+            <div class="return-notice-row">
+                <div class="mitoshi-avatar return-portrait boot-portrait">
+                    <img src="{% static 'img/mitoshi-portrait.jpg' %}"
+                         alt="Mitoshi Sensei">
+                </div>
+                <div>
+                    <p class="return-stats">
+                        RANK {{ briefing.return_notice.rank }}
+                        · LV {{ briefing.return_notice.level }}
+                        · AWAY {{ briefing.return_notice.away_label }}
+                    </p>
+                    <p class="return-stats">
+                        {{ briefing.return_notice.quest_line }}
+                        · STREAK ×{{ briefing.return_notice.streak }}
+                    </p>
+                    <p class="mitoshi-line">{{ briefing.return_notice.mitoshi_line }}</p>
+                </div>
+            </div>
+            <div class="auth-rule"></div>
+        {% else %}
+            <div class="briefing-portrait-row">
+                <div class="mitoshi-avatar return-portrait boot-portrait">
+                    <img src="{% static 'img/mitoshi-portrait.jpg' %}"
+                         alt="Mitoshi Sensei">
+                </div>
+                <p class="mitoshi-name">MITOSHI SENSEI</p>
+            </div>
+        {% endif %}
+
+        <p class="briefing-greeting">
+            <span class="typewriter" data-typewriter>{{ briefing.greeting }}</span>
+        </p>
+
+        {% if briefing.quests_unlocked %}
+            <div class="briefing-block">
+                <p class="briefing-kicker">TODAY'S QUESTS</p>
+                <p class="briefing-copy">{{ briefing.quests.summary }}</p>
+                {% if briefing.quests.empty %}
+                    <p class="briefing-copy">
+                        <a href="{{ briefing.quests.add_url }}">[ ADD QUESTS ]</a>
+                    </p>
+                {% elif briefing.quests.next_quests %}
+                    <p class="briefing-kicker">NEXT UP</p>
+                    <ul class="briefing-quest-list">
+                        {% for quest in briefing.quests.next_quests %}
+                            <li>
+                                <span class="briefing-quest-time">{{ quest.start_label }}</span>
+                                {{ quest.title }}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="briefing-copy">No upcoming quests remain today.</p>
+                {% endif %}
+            </div>
+        {% endif %}
+
+        <div class="briefing-block">
+            <p class="briefing-kicker">STREAK</p>
+            <p class="briefing-copy">STREAK ×{{ briefing.streak }}</p>
+            {% if briefing.penalty_frozen %}
+                <p class="briefing-penalty">{{ briefing.penalty_line }}</p>
+            {% endif %}
+        </div>
+
+        <div class="briefing-block">
+            <p class="briefing-kicker">FOCUS</p>
+            <p class="mitoshi-line briefing-focus">
+                <span class="typewriter" data-typewriter>{{ briefing.focus_line }}</span>
+            </p>
+        </div>
+
+        <a class="btn btn-block briefing-begin" id="briefing-begin" href="{{ briefing.begin_url }}">
+            Begin
+        </a>
+    </div>
+</div>

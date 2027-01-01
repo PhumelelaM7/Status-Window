@@ -42,6 +42,10 @@
             {% endfor %}
         {% endif %}
 
+        {% if morning_briefing %}
+            {% include "sensei/_briefing.html" with briefing=morning_briefing %}
+        {% endif %}
+
         {% if return_notice %}
             <div class="hud-frame return-notice" id="return-notice">
                 <span class="hud-corners" aria-hidden="true"></span>
