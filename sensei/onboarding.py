@@ -201,7 +201,9 @@ def _phrase_plan(plan):
             "role": "system",
             "content": (
                 "You are Mitoshi. Phrase a starter-plan summary in 1 or 2 short "
-                "sentences, then one line about the quit-reason. Do not invent "
+                "sentences, then one quit-reason line in this form: "
+                "'Last time: <reason with a lowercase first letter>. "
+                "This plan is built to survive that.' Do not invent "
                 "exercises, days, or times. Return ONLY JSON of the form "
                 '{"summary": str, "quit_line": str}.'
             ),

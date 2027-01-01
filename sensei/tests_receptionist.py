@@ -26,7 +26,7 @@ from sensei.models import (
     SupportTicket,
     WaitlistSignup,
 )
-from sensei.plan import build_starter_plan
+from sensei.plan import build_starter_plan, deterministic_quit_line
 from sensei.services import chat_with_sensei
 from sensei.templatetags.sensei_extras import render_mitoshi_reply
 
@@ -88,6 +88,8 @@ class EscalateAndSupportTests(TestCase):
         hud = self.client.get(reverse("sensei_hud"))
         self.assertContains(hud, "Support form")
         self.assertContains(hud, 'href="/sensei/support/"')
+        self.assertContains(hud, "MITOSHI")
+        self.assertNotContains(hud, ">ASSISTANT<")
 
         form = self.client.get(reverse("sensei_support"))
         self.assertEqual(form.status_code, 200)
@@ -117,6 +119,8 @@ class EscalateAndSupportTests(TestCase):
         )
         self.assertContains(response, "support form")
         self.assertContains(response, 'href="/sensei/support/"')
+        self.assertContains(response, "MITOSHI")
+        self.assertNotContains(response, ">ASSISTANT<")
 
 
 @override_settings(GROQ_API_KEY="test-key")
@@ -224,6 +228,10 @@ class IntakeAndPlanTests(TestCase):
         self.assertEqual(len(mobility), 14)
         self.assertTrue(all(not row["is_workout"] for row in mobility))
         self.assertEqual(beginner["days"], 14)
+        self.assertEqual(
+            deterministic_quit_line("The plan was too hard"),
+            "Last time: the plan was too hard. This plan is built to survive that.",
+        )
 
     def _complete_intake(self, level="Beginner"):
         self.client.post(reverse("sensei_onboarding_answer"), {"answer": "Train consistently"})
@@ -242,6 +250,16 @@ class IntakeAndPlanTests(TestCase):
         hud = self.client.get(reverse("sensei_hud"))
         self.assertContains(hud, 'id="proposed-plan-card"')
         self.assertContains(hud, "[ ACCEPT PLAN ]")
+        self.assertContains(hud, "Last time: the plan was too hard.")
+        self.assertNotContains(hud, "You stopped before because The plan was too hard.")
+        body = hud.content.decode("utf-8")
+        preview = body.split('class="plan-quest-list"', 1)[1]
+        workout_at = preview.find("Foundation workout")
+        mobility_at = preview.find("10-minute mobility")
+        self.assertNotEqual(workout_at, -1)
+        self.assertNotEqual(mobility_at, -1)
+        self.assertLess(workout_at, mobility_at)
+        self.assertContains(hud, "Push-up")
         self.assertFalse(Quest.objects.filter(user=self.user).exists())
         self.user.profile.refresh_from_db()
         self.assertEqual(self.user.profile.rest_days, [])

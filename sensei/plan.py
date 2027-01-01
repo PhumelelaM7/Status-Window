@@ -307,13 +307,22 @@ def deterministic_plan_summary(plan):
     )
 
 
+def _mid_sentence(text):
+    """Lowercase the first letter so a quick answer can sit mid-sentence."""
+
+    value = (text or "").strip()
+    if not value:
+        return ""
+    return value[0].lower() + value[1:]
+
+
 def deterministic_quit_line(quit_reason):
     """One deterministic line about the quit-reason."""
 
-    reason = (quit_reason or "").strip()
+    reason = _mid_sentence((quit_reason or "")[:120])
     if not reason:
-        return "We start smaller than the plan that broke last time."
-    return f"You stopped before because {reason[:120]}. This plan is built to survive that."
+        return "Last time: the old plan did not hold. This plan is built to survive that."
+    return f"Last time: {reason}. This plan is built to survive that."
 
 
 @transaction.atomic

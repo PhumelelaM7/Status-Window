@@ -46,7 +46,7 @@
         <div class="sensei-thread welcome-thread" id="anon-sensei-thread">
             {% for message in anon_thread %}
                 <div class="sensei-bubble {{ message.role }}">
-                    <p class="sensei-role">{{ message.role|upper }}</p>
+                    <p class="sensei-role">{{ message.role|chat_speaker }}</p>
                     <p>{{ message.content|render_mitoshi_reply }}</p>
                 </div>
             {% endfor %}

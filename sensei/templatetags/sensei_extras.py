@@ -46,6 +46,16 @@ def _allowed_urls():
     return urls
 
 
+@register.filter(name="chat_speaker")
+def chat_speaker(role):
+    """Show MITOSHI for model turns. Keep USER and SYSTEM as stored."""
+
+    value = str(role or "").strip().lower()
+    if value == "assistant":
+        return "MITOSHI"
+    return value.upper()
+
+
 @register.filter(name="render_mitoshi_reply")
 def render_mitoshi_reply(value):
     """Escape reply text and turn allowlisted Markdown links into anchors."""

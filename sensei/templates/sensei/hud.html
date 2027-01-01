@@ -55,12 +55,22 @@
     </p>
     <ul class="plan-quest-list">
         {% for quest in onboarding.proposed_plan.quests %}
-            <li>
-                {{ quest.scheduled_date }} · {{ quest.anchor_time }} · {{ quest.title }}
-                {% if quest.is_workout %}
-                    · {{ quest.exercises|length }} exercises
-                {% endif %}
-            </li>
+            {% if quest.is_workout %}
+                <li>
+                    {{ quest.scheduled_date }} · {{ quest.anchor_time }} · {{ quest.title }}
+                    ·
+                    {% for exercise in quest.exercises %}
+                        {{ exercise.name }}{% if not forloop.last %}, {% endif %}
+                    {% endfor %}
+                </li>
+            {% endif %}
+        {% endfor %}
+        {% for quest in onboarding.proposed_plan.quests %}
+            {% if not quest.is_workout %}
+                <li>
+                    {{ quest.scheduled_date }} · {{ quest.anchor_time }} · {{ quest.title }}
+                </li>
+            {% endif %}
         {% endfor %}
     </ul>
     <form method="post" action="{% url 'sensei_onboarding_accept' %}">
@@ -240,7 +250,7 @@
     <div class="sensei-thread" id="sensei-thread">
         {% for message in thread %}
             <div class="sensei-bubble {{ message.role }}">
-                <p class="sensei-role">{{ message.role|upper }}</p>
+                <p class="sensei-role">{{ message.role|chat_speaker }}</p>
                 <p>{{ message.content|render_mitoshi_reply }}</p>
             </div>
         {% empty %}
