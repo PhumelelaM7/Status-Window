@@ -1004,12 +1004,7 @@ def toggle_exercise_pain(request, quest_id, item_id):
 
     quest = _owned_quest(request, quest_id)
     item = get_object_or_404(QuestExercise, id=item_id, quest=quest)
-    flagged = toggle_pain_flag(item)
-    if flagged:
-        messages.info(
-            request,
-            "Pain, numbness, or tingling means stop. Skip that movement. No penalty.",
-        )
+    toggle_pain_flag(item)
     return redirect("quest_detail", quest_id=quest.id)
 
 
