@@ -35,6 +35,15 @@ SKIP_PREFIXES = (
 )
 
 
+def streak_days_label(streak):
+    """Human streak count for the briefing STREAK section."""
+
+    count = max(0, int(streak or 0))
+    if count == 1:
+        return "1 day"
+    return f"{count} days"
+
+
 def greeting_for_hour(hour):
     """Short time-of-day greeting in Mitoshi's voice."""
 
@@ -292,6 +301,7 @@ def build_briefing_payload(user, return_notice=None, today=None, now=None):
         "quests_unlocked": quests_unlocked,
         "quests": quest_info,
         "streak": streak,
+        "streak_label": streak_days_label(streak),
         "penalty_frozen": penalty_frozen,
         "penalty_line": penalty_line,
         "focus_line": focus_line,

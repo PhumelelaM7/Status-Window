@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from quests.models import DaySchedule, Quest
-from sensei.briefing import FALLBACK_FOCUS, greeting_for_hour
+from sensei.briefing import FALLBACK_FOCUS, greeting_for_hour, streak_days_label
 from sensei.models import MorningBriefing, RestrictionState, SenseiMessage
 from sensei.unlocks import grant_full_unlock
 
@@ -85,6 +85,8 @@ class MorningBriefingViewTests(TestCase):
         self.assertContains(response, "Dawn drill")
         self.assertContains(response, "09:00")
         self.assertContains(response, "STREAK")
+        self.assertContains(response, "0 days")
+        self.assertNotContains(response, "STREAK ×0")
         self.assertContains(response, FALLBACK_FOCUS)
         self.assertNotContains(response, "Player")
         row = MorningBriefing.objects.get(user=self.user, date=timezone.localdate())
@@ -282,3 +284,48 @@ class MorningBriefingDayRolloverTests(TestCase):
         self.assertIn("underway", greeting_for_hour(14).lower())
         self.assertIn("Evening", greeting_for_hour(19))
         self.assertNotIn("Player", greeting_for_hour(8))
+
+
+@override_settings(GROQ_API_KEY="", TIME_ZONE="Africa/Johannesburg")
+class MorningBriefingStreakLabelTests(TestCase):
+    """The STREAK section uses day/days, not the compact ×N HUD form."""
+
+    def setUp(self):
+        self.user = User.objects.create_user("streakhunter", password="test-pass-123")
+        grant_full_unlock(self.user)
+        self.client.login(username="streakhunter", password="test-pass-123")
+
+    def _clear_days(self, count):
+        today = timezone.localdate()
+        for offset in range(count):
+            DaySchedule.objects.create(
+                user=self.user,
+                date=today - timedelta(days=offset),
+                is_cleared=True,
+                day_started=True,
+            )
+
+    def test_streak_label_pluralization(self):
+        self.assertEqual(streak_days_label(0), "0 days")
+        self.assertEqual(streak_days_label(1), "1 day")
+        self.assertEqual(streak_days_label(2), "2 days")
+        self.assertEqual(streak_days_label(5), "5 days")
+
+    def test_zero_day_streak_on_briefing(self):
+        response = self.client.get(reverse("sensei_hud"))
+        self.assertContains(response, "STREAK")
+        self.assertContains(response, "0 days")
+        self.assertNotContains(response, "STREAK ×0")
+
+    def test_one_day_streak_on_briefing(self):
+        self._clear_days(1)
+        response = self.client.get(reverse("sensei_hud"))
+        self.assertContains(response, "1 day")
+        self.assertNotContains(response, "1 days")
+        self.assertNotContains(response, "STREAK ×1")
+
+    def test_multi_day_streak_on_briefing(self):
+        self._clear_days(3)
+        response = self.client.get(reverse("sensei_hud"))
+        self.assertContains(response, "3 days")
+        self.assertNotContains(response, "STREAK ×3")

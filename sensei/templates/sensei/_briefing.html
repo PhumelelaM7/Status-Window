@@ -71,7 +71,7 @@
 
         <div class="briefing-block">
             <p class="briefing-kicker">STREAK</p>
-            <p class="briefing-copy">STREAK ×{{ briefing.streak }}</p>
+            <p class="briefing-copy">{{ briefing.streak_label }}</p>
             {% if briefing.penalty_frozen %}
                 <p class="briefing-penalty">{{ briefing.penalty_line }}</p>
             {% endif %}
