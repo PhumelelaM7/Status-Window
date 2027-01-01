@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Report to Mitoshi — Status Window{% endblock %}
+
+{% block content %}
+    {% if messages %}
+        {% for message in messages %}
+            <p class="flash-message">{{ message }}</p>
+        {% endfor %}
+    {% endif %}
+
+    <div class="hud-frame report-window panel-rise">
+        <span class="hud-corners" aria-hidden="true"></span>
+        <p class="hud-title">[ REPORT TO MITOSHI ]</p>
+        <div class="auth-rule"></div>
+        <div class="sensei-hero-row">
+            <div class="mitoshi-avatar sensei-portrait">
+                <img src="{% static 'img/mitoshi-portrait.jpg' %}" alt="Mitoshi Sensei">
+            </div>
+            <div>
+                <p class="mitoshi-name">MITOSHI SENSEI</p>
+                <p class="mitoshi-line">I guard the door to my master Thoth. A goal is complete only when I approve the report.</p>
+            </div>
+        </div>
+        <p class="report-goal-title">{{ goal.title }}</p>
+        <p><strong>Success looks like:</strong> {{ goal.success_definition }}</p>
+        {% if goal.is_major %}
+            <p class="report-major">[ MAJOR GOAL ] Proof is required: an image and/or a URL.</p>
+        {% endif %}
+    </div>
+
+    {% if block_message %}
+        <p class="flash-message report-block">{{ block_message }}</p>
+        <p><a class="page-back" href="{% url 'goal_detail' goal.id %}">← Back to goal</a></p>
+    {% else %}
+        <div class="hud-frame">
+            <span class="hud-corners" aria-hidden="true"></span>
+            <p class="hud-title">[ SYSTEM ]</p>
+            <div class="auth-rule"></div>
+            <form method="post" enctype="multipart/form-data" class="report-form">
+                {% csrf_token %}
+                {% if form.non_field_errors %}
+                    {{ form.non_field_errors }}
+                {% endif %}
+                <p>
+                    {{ form.text.label_tag }}
+                    {{ form.text }}
+                    {{ form.text.errors }}
+                </p>
+                <div class="proof-section">
+                    <p class="hud-title">[ PROOF ]</p>
+                    <p class="mitoshi-line">Proof is your record. In time it will speak for you.</p>
+                    {% if goal.is_major %}
+                        <p class="proof-hint">A photo, screenshot, certificate, commit or link. Required for this major goal. It strengthens your judgment and is kept in your Proof Archive.</p>
+                    {% else %}
+                        <p class="proof-hint">A photo, screenshot, certificate, commit or link. Optional for this goal, but it strengthens your judgment and is kept in your Proof Archive.</p>
+                    {% endif %}
+                </div>
+                <p>
+                    {{ form.proof_image.label_tag }}
+                    {{ form.proof_image }}
+                    {{ form.proof_image.errors }}
+                </p>
+                <p>
+                    {{ form.proof_url.label_tag }}
+                    {{ form.proof_url }}
+                    {{ form.proof_url.errors }}
+                </p>
+                <p class="honesty-row">
+                    <label class="honesty-label">
+                        {{ form.honesty }}
+                        I did not fully finish this goal
+                    </label>
+                    <span class="honesty-note">Honesty is never punished harder than a lie caught.</span>
+                </p>
+                {{ form.honesty.errors }}
+                <button type="submit" class="btn-block">Submit report</button>
+            </form>
+        </div>
+        <p><a class="page-back" href="{% url 'goal_detail' goal.id %}">← Back to goal</a></p>
+    {% endif %}
+{% endblock %}

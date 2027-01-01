@@ -196,6 +196,13 @@ STORAGES = {
 # In development, let WhiteNoise find files in static/ without collectstatic.
 WHITENOISE_USE_FINDERS = DEBUG
 
+# User-uploaded goal proof images. PythonAnywhere needs a /media/ mapping
+# to MEDIA_ROOT; WhiteNoise serves STATIC_ROOT only.
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+FILE_UPLOAD_MAX_MEMORY_SIZE = 3 * 1024 * 1024
+DATA_UPLOAD_MAX_MEMORY_SIZE = 4 * 1024 * 1024
+
 # Production security (only when DEBUG is off). PythonAnywhere terminates HTTPS
 # in front of the app, so trust its forwarded-protocol header.
 if not DEBUG:

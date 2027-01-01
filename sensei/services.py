@@ -242,6 +242,7 @@ def parse_sensei_json(raw):
     confidence = max(0.0, min(1.0, confidence))
 
     reason = str(data.get("reason") or "").strip()
+    missing = str(data.get("missing") or "").strip()
     actions = data.get("proposed_actions") or []
     if not isinstance(actions, list):
         raise SenseiValidationError("proposed_actions must be a list.")
@@ -256,6 +257,7 @@ def parse_sensei_json(raw):
         "judgment_verdict": verdict,
         "confidence": confidence,
         "reason": reason[:2000],
+        "missing": missing[:500],
     }
 
 
@@ -545,6 +547,229 @@ def judge_target(user, reflection_text, quest_id=None, goal_id=None):
         "reply": payload["reply"],
         "restriction_active": bool(restriction),
         "recovery_quest_title": restriction.recovery_quest_title if restriction else "",
+        "points": profile.points,
+        "xp": profile.xp,
+        "level": profile.level,
+        "rank": profile.rank,
+    }
+
+
+def _goal_completion_prompt(goal, report_text, proof_meta, stats, flags, honesty):
+    """Build the judgment prompt for a goal-completion report."""
+
+    import json
+
+    record = {
+        "mode": "goal_completion",
+        "goal": {
+            "title": goal.title,
+            "why_it_matters": goal.why_it_matters,
+            "success_definition": goal.success_definition,
+            "term": goal.term,
+            "is_major": goal.is_major,
+            "end_date": goal.end_date.isoformat() if goal.end_date else None,
+        },
+        "report": report_text,
+        "proof": proof_meta,
+        "linked_quests": stats,
+        "pattern_flags": flags,
+        "honesty_admitted": bool(honesty),
+    }
+    return (
+        "GOAL COMPLETION JUDGMENT. You guard the door to your master Thoth. "
+        "Judge this hunter's report. Ask for specifics. Vague, generic, or "
+        "copy-paste reports are partial, never pass. "
+        "Treat attached proof as strengthening evidence: a photo, screenshot, "
+        "certificate, commit, or link makes a specific report stronger. "
+        "Proof never replaces a vague report, and missing proof alone does "
+        "not fail a specific report on a non-major goal. "
+        "Return judgment_verdict as pass, partial, or fail, a short reason, "
+        "and for partial a missing line naming what is still needed. "
+        "Never set points or XP. "
+        f"Record: {json.dumps(record, ensure_ascii=True, sort_keys=True)}"
+    )
+
+
+def _call_goal_completion_model(user, prompt, report_text):
+    """Ask Groq for a goal-completion verdict. None means use the fallback."""
+
+    from .client import call_groq, groq_api_key, signed_in_max_tokens
+
+    if not groq_api_key():
+        return None
+    try:
+        raw = call_groq(
+            _history_messages(user) + [{"role": "user", "content": prompt}],
+            max_tokens=max(signed_in_max_tokens(), 400),
+        )
+        return parse_sensei_json(raw)
+    except Exception:
+        return None
+
+
+@transaction.atomic
+def judge_goal_completion(
+    user,
+    goal,
+    report_text,
+    proof_image=None,
+    proof_url="",
+    honesty=False,
+):
+    """Judge a Report to Mitoshi and apply pass / partial / fail outcomes.
+
+    Pre-checks must already have passed. The LLM never sets points.
+    PASS completes the goal, awards the existing 50 points and XP,
+    and grants the Thoth audience. PARTIAL leaves the goal open and
+    awards 10 XP. FAIL leaves the goal open with no rewards. A second
+    fail on the same goal within 7 days opens the Penalty Zone.
+    Honesty caps a fail at partial.
+    """
+
+    from goals.completion import (
+        PARTIAL_ATTEMPT_XP,
+        PROOF_BONUS_XP,
+        compute_pattern_flags,
+        fallback_goal_verdict,
+        linked_quest_stats,
+        recent_fail_count,
+    )
+    from goals.models import GoalCompletionReport
+    from goals.proof import proof_url_domain
+
+    from .models import GoalJudgment
+
+    report_text = (report_text or "").strip()
+    proof_url = (proof_url or "").strip()
+    honesty = bool(honesty)
+    stats = linked_quest_stats(goal)
+    flags = compute_pattern_flags(goal)
+    proof_present = bool(proof_image) or bool(proof_url)
+    proof_meta = {
+        "image_present": bool(proof_image),
+        "url_present": bool(proof_url),
+        "url_domain": proof_url_domain(proof_url),
+    }
+
+    prompt = _goal_completion_prompt(
+        goal, report_text, proof_meta, stats, flags, honesty
+    )
+    payload = _call_goal_completion_model(user, prompt, report_text)
+    used_fallback = False
+    if payload is None or payload.get("judgment_verdict") not in ALLOWED_VERDICTS:
+        used_fallback = True
+        verdict, reason, missing = fallback_goal_verdict(
+            report_text,
+            stats,
+            flags,
+            proof_required=goal.is_major,
+            proof_present=proof_present,
+        )
+        payload = {
+            "reply": reason,
+            "judgment_verdict": verdict,
+            "confidence": 0.7,
+            "reason": reason,
+            "missing": missing,
+            "proposed_actions": [],
+        }
+    else:
+        verdict = payload["judgment_verdict"]
+        reason = payload.get("reason") or payload.get("reply") or ""
+        missing = payload.get("missing") or ""
+
+    # Honesty is never punished harder than a lie caught.
+    if honesty and verdict == GoalCompletionReport.VERDICT_FAIL:
+        verdict = GoalCompletionReport.VERDICT_PARTIAL
+        reason = reason or "You admitted the goal is not fully finished."
+        missing = missing or "Finish the remaining work, then report again."
+
+    if verdict == GoalCompletionReport.VERDICT_PARTIAL and not missing:
+        missing = "Name the specific result, with proof of what is done."
+
+    report = GoalCompletionReport(
+        user=user,
+        goal=goal,
+        text=report_text[:1500],
+        proof_url=proof_url[:200],
+        honesty_admitted=honesty,
+        flags=flags,
+        verdict=verdict,
+        reason=reason[:2000],
+        missing=missing[:500],
+        used_fallback=used_fallback,
+    )
+    if proof_image:
+        report.proof_image = proof_image
+    report.save()
+
+    restriction = None
+    audience = None
+    points_delta = 0
+    xp_delta = 0
+    proof_bonus_xp = 0
+
+    if verdict == GoalCompletionReport.VERDICT_PASS:
+        goal.is_completed = True
+        goal.is_active = False
+        goal.save(update_fields=["is_completed", "is_active"])
+        points_delta = 50
+        xp_delta = GOAL_COMPLETE_XP
+        if proof_present:
+            proof_bonus_xp = PROOF_BONUS_XP
+            xp_delta += proof_bonus_xp
+            report.proof_bonus_xp = proof_bonus_xp
+            report.save(update_fields=["proof_bonus_xp"])
+        award_progress(user, points=points_delta, xp=xp_delta)
+        from .thoth import grant_audience
+
+        audience, _created = grant_audience(user, goal)
+    elif verdict == GoalCompletionReport.VERDICT_PARTIAL:
+        xp_delta = PARTIAL_ATTEMPT_XP
+        award_progress(user, points=0, xp=xp_delta)
+    else:
+        # Count fails after this row is stored. A second fail in 7 days
+        # opens the Penalty Zone through the existing restriction path.
+        if recent_fail_count(goal) >= 2:
+            restriction = activate_restriction(
+                user,
+                reason=reason or "Second failed goal report within 7 days.",
+            )
+
+    GoalJudgment.objects.create(
+        user=user,
+        goal=goal,
+        reflection_text=report_text[:4000],
+        verdict=verdict,
+        confidence=payload.get("confidence") or 0.0,
+        points_delta=points_delta,
+        reason=reason[:2000],
+    )
+    evaluate_unlocks(user)
+    SenseiMessage.objects.create(
+        user=user,
+        role=SenseiMessage.ROLE_ASSISTANT,
+        content=(payload.get("reply") or reason)[:4000],
+    )
+    profile = Profile.objects.get(user=user)
+    return {
+        "report_id": report.id,
+        "verdict": verdict,
+        "reason": report.reason,
+        "missing": report.missing,
+        "reply": payload.get("reply") or reason,
+        "used_fallback": used_fallback,
+        "honesty_admitted": honesty,
+        "points_delta": points_delta,
+        "xp_delta": xp_delta,
+        "proof_bonus_xp": proof_bonus_xp,
+        "proof_present": proof_present,
+        "proof_nudge": (
+            verdict == GoalCompletionReport.VERDICT_PASS and not proof_present
+        ),
+        "restriction_active": bool(restriction),
+        "audience_id": audience.id if audience else None,
+        "audience_unseen": bool(audience and not audience.seen),
         "points": profile.points,
         "xp": profile.xp,
         "level": profile.level,

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Mitoshi's verdict — Status Window{% endblock %}
+
+{% block content %}
+    <div class="hud-frame report-window panel-rise verdict-{{ report.verdict }}">
+        <span class="hud-corners" aria-hidden="true"></span>
+        <p class="hud-title">[ MITOSHI'S VERDICT ]</p>
+        <div class="auth-rule"></div>
+        <div class="sensei-hero-row">
+            <div class="mitoshi-avatar sensei-portrait">
+                <img src="{% static 'img/mitoshi-portrait.jpg' %}" alt="Mitoshi Sensei">
+            </div>
+            <div>
+                <p class="mitoshi-name">MITOSHI SENSEI</p>
+                <p class="verdict-stamp verdict-stamp-{{ report.verdict }}">{{ report.verdict|upper }}</p>
+            </div>
+        </div>
+        <p class="mitoshi-line">{{ report.reason }}</p>
+        {% if report.verdict == "pass" %}
+            <p class="sensei-help">The goal is complete. +50 points and +{{ result.xp_delta }} XP.</p>
+            {% if result.proof_bonus_xp %}
+                <p class="proof-bonus">Proof bonus: +{{ result.proof_bonus_xp }} XP</p>
+            {% endif %}
+            {% if result.proof_nudge %}
+                <p class="proof-nudge">Passed. Next time, bring proof for your archive and +15 XP.</p>
+            {% endif %}
+            {% if result.audience_id %}
+                <p><a class="complete-btn btn-block" href="{% url 'thoth_audience' result.audience_id %}">Stand before Thoth</a></p>
+            {% endif %}
+        {% elif report.verdict == "partial" %}
+            <p class="report-missing"><strong>Missing:</strong> {{ report.missing }}</p>
+            <p class="sensei-help">The goal stays open. An honest attempt earns +10 XP. You may report again after 1 hour.</p>
+        {% elif report.verdict == "fail" %}
+            <p class="sensei-help">The goal stays open. No rewards this time.</p>
+            {% if result.restriction_active %}
+                <p class="flash-message">[ PENALTY ZONE ] A second failed report on this goal opened the Penalty Zone.</p>
+            {% endif %}
+        {% endif %}
+        {% if report.honesty_admitted %}
+            <p class="honesty-note">Honesty is never punished harder than a lie caught.</p>
+        {% endif %}
+    </div>
+
+    <p><a class="page-back" href="{% url 'goal_detail' goal.id %}">← Back to goal</a></p>
+{% endblock %}

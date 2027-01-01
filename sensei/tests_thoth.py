@@ -58,10 +58,43 @@ class ThothAudienceFlowTests(TestCase):
             is_completed=False,
             is_failed=True,
         )
+        # Goal reports need 70% of linked quests done. Two extra kept
+        # quests lift 1/2 to 3/4 without dropping the missed stretch.
+        Quest.objects.create(
+            user=self.user,
+            title="Hill repeats",
+            goal=self.goal,
+            scheduled_date=timezone.localdate(),
+            is_completed=True,
+        )
+        Quest.objects.create(
+            user=self.user,
+            title="Cooldown walk",
+            goal=self.goal,
+            scheduled_date=timezone.localdate(),
+            is_completed=True,
+        )
+
+    def age_goal(self, goal):
+        Goal.objects.filter(id=goal.id).update(
+            created_at=timezone.now() - timedelta(hours=25)
+        )
+        goal.refresh_from_db()
 
     def complete_goal(self, goal=None):
         goal = goal or self.goal
-        return self.client.post(reverse("toggle_goal_complete", args=[goal.id]))
+        self.age_goal(goal)
+        return self.client.post(
+            reverse("report_goal_complete", args=[goal.id]),
+            {
+                "text": (
+                    "I ran 5 kilometres without stopping on the river path, "
+                    "finished in 32 minutes, and logged the split times in my notes. "
+                    "The success definition was to finish without walking."
+                ),
+                "proof_url": "https://example.com/run-5km",
+            },
+        )
 
     def test_completing_a_goal_creates_exactly_one_audience(self):
         response = self.complete_goal()
@@ -71,7 +104,7 @@ class ThothAudienceFlowTests(TestCase):
             response, reverse("thoth_audience", args=[audience.id])
         )
         self.assertEqual(audience.persona_version, THOTH_PERSONA_VERSION)
-        self.assertEqual(audience.quests_kept, 1)
+        self.assertEqual(audience.quests_kept, 3)
         self.assertEqual(audience.quests_missed, 1)
         self.assertFalse(audience.seen)
         page = self.client.get(reverse("thoth_audience", args=[audience.id]))
@@ -94,7 +127,7 @@ class ThothAudienceFlowTests(TestCase):
         again = self.complete_goal()
         self.assertEqual(ThothAudience.objects.filter(goal=self.goal).count(), 1)
         audience.refresh_from_db()
-        self.assertEqual(audience.xp_awarded, thoth_xp_for(1))
+        self.assertEqual(audience.xp_awarded, thoth_xp_for(3))
         self.assertRedirects(again, reverse("goal_detail", args=[self.goal.id]))
         self.user.profile.refresh_from_db()
         self.assertEqual(self.user.profile.xp, xp_after_first)
@@ -107,10 +140,11 @@ class ThothAudienceFlowTests(TestCase):
             with patch("sensei.client.call_groq", return_value=groq_payload) as mocked:
                 self.complete_goal()
                 audience = ThothAudience.objects.get(goal=self.goal)
-                self.assertEqual(mocked.call_count, 1)
+                # One Groq call for Mitoshi's report judgment, one for Thoth.
+                self.assertEqual(mocked.call_count, 2)
                 self.client.get(reverse("thoth_audience", args=[audience.id]))
                 self.client.get(reverse("thoth_audience", args=[audience.id]))
-                self.assertEqual(mocked.call_count, 1)
+                self.assertEqual(mocked.call_count, 2)
         audience.refresh_from_db()
         self.assertIn("The record holds", audience.verdict)
 
@@ -128,10 +162,10 @@ class ThothAudienceFlowTests(TestCase):
         self.complete_goal()
         self.user.profile.refresh_from_db()
         audience = ThothAudience.objects.get(goal=self.goal)
-        expected_bonus = thoth_xp_for(1)
-        self.assertEqual(expected_bonus, THOTH_XP_BASE + 10)
+        expected_bonus = thoth_xp_for(3)
+        self.assertEqual(expected_bonus, THOTH_XP_BASE + 30)
         self.assertEqual(audience.xp_awarded, expected_bonus)
-        self.assertEqual(self.user.profile.xp, start_xp + 50 + expected_bonus)
+        self.assertEqual(self.user.profile.xp, start_xp + 50 + 15 + expected_bonus)
         self.assertEqual(audience.xp_line(), f"+{expected_bonus} XP")
 
     def test_frozen_xp_lifts_penalty_instead_of_awarding_xp(self):
@@ -214,12 +248,13 @@ class ThothAudienceFlowTests(TestCase):
         )
 
     def test_persona_contains_master_relationship(self):
-        self.assertEqual(PERSONA_VERSION, "mitoshi-v4")
+        self.assertEqual(PERSONA_VERSION, "mitoshi-v5")
         prompt = build_system_prompt("signed_in", unlock_step=4)
         self.assertIn("Thoth", prompt)
         self.assertIn("master", prompt.lower())
         self.assertIn("Only Thoth lifts the Penalty Zone early", prompt)
         self.assertIn("titles and rank", prompt.lower())
+        self.assertIn("guard the door", prompt.lower())
 
     def test_unlinked_quests_use_the_goal_period(self):
         lone = make_goal(self.user, title="Write the dawn notes")

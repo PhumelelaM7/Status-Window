@@ -9,6 +9,8 @@ db.sqlite3
 .env
 *.sqlite3
 staticfiles/
+media/
+.venv/
 status_window_dump*.json
 *_dump.json
 dumps/
