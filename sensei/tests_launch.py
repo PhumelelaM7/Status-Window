@@ -233,6 +233,7 @@ class RateLimitFormTests(TestCase):
                     "email": "one@example.com",
                     "password1": "Complex-pass-123",
                     "password2": "Complex-pass-123",
+                    "consent": "on",
                 },
             )
             self.assertEqual(first.status_code, 302)
@@ -244,6 +245,7 @@ class RateLimitFormTests(TestCase):
                     "email": "two@example.com",
                     "password1": "Complex-pass-123",
                     "password2": "Complex-pass-123",
+                    "consent": "on",
                 },
             )
         self.assertEqual(blocked.status_code, 429)

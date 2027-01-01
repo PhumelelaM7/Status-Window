@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Terms — Status Window{% endblock %}
+
+{% block content %}
+<div class="hud-frame legal-page">
+    <span class="hud-corners" aria-hidden="true"></span>
+    <p class="hud-title">[ TERMS ]</p>
+    <div class="auth-rule"></div>
+    <p class="legal-draft">Draft, last updated {{ legal_last_updated }}</p>
+    <p>These terms cover use of Status Window, a free habit and training app operated by {{ legal_operator }}. This is a draft for the owner to review.</p>
+
+    <h2>The service</h2>
+    <p>Status Window lets you keep daily quests, goals, workout logs, and a coaching chat with Mitoshi. Features can change. The app is provided as-is, without a promise that it will always be available or error-free.</p>
+
+    <h2>Your account</h2>
+    <p>You need an account to keep your data. Keep your password private. You are responsible for activity on your account. One email may be used by one account.</p>
+
+    <h2>Acceptable use</h2>
+    <p>Do not misuse the app, try to access another hunter's data, or upload unlawful content. Proof images must be yours to share with the app.</p>
+
+    <h2>Health and training</h2>
+    <p>Status Window is not medical care. Pain flags exist so you can skip a movement. If you have pain, numbness, tingling, or any health concern, stop and see a qualified professional. Workout logs and pain flags are health-related information. By signing up you consent to that processing as described in the <a href="{% url 'privacy' %}">Privacy Policy</a>.</p>
+
+    <h2>AI replies</h2>
+    <p>Mitoshi replies may be generated with help from Groq Inc. in the United States. Replies can be wrong. They are coaching prompts, not professional advice.</p>
+
+    <h2>Your data</h2>
+    <p>You can download your data and delete your account from Status. Deletion removes the account and the data that belongs to it.</p>
+
+    <h2>Ending use</h2>
+    <p>You may stop using the app at any time. We may suspend an account that breaks these terms.</p>
+
+    <h2>Contact</h2>
+    <p>Questions go through the in-app <a href="{% url 'sensei_support' %}">support form</a>. Operator: {{ legal_operator }}.</p>
+</div>
+{% endblock %}

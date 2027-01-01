@@ -87,6 +87,7 @@ class ReturnNoticeLoginTests(TestCase):
                 "email": "brandnew@example.com",
                 "password1": "Complex-pass-123",
                 "password2": "Complex-pass-123",
+                "consent": "on",
             },
             follow=True,
         )

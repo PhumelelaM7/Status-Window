@@ -99,6 +99,7 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'sensei.middleware.PendingThothAudienceMiddleware',
     'accounts.middleware.RateLimitMiddleware',
+    'accounts.middleware.HtmlNoStoreMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -256,18 +257,53 @@ else:
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
+# PythonAnywhere free cannot use SMTP. When BREVO_API_KEY is set, send
+# through Brevo's HTTPS API. Otherwise print mail to the console.
 
-MAILERS = {
-    'default': {
-        # Prints emails to the console. For real email set DJANGO_EMAIL_BACKEND
-        # (for example django.core.mail.backends.smtp.EmailBackend) and add the
-        # EMAIL_* options. The app does not send any email today.
-        'BACKEND': os.getenv(
-            'DJANGO_EMAIL_BACKEND',
-            'django.core.mail.backends.console.EmailBackend',
-        ),
-    },
-}
+BREVO_API_KEY = os.getenv('BREVO_API_KEY', '').strip()
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', '').strip()
+BREVO_EMAIL_TIMEOUT = env_int('BREVO_EMAIL_TIMEOUT', 15)
+BREVO_FAIL_SILENTLY = env_bool('BREVO_FAIL_SILENTLY', True)
+# Tests must never inherit a live Brevo key from the process environment.
+if TESTING:
+    BREVO_API_KEY = ''
+
+_console_backend = 'django.core.mail.backends.console.EmailBackend'
+_brevo_backend = 'core.email_backends.BrevoEmailBackend'
+_explicit_email_backend = os.getenv('DJANGO_EMAIL_BACKEND', '').strip()
+if _explicit_email_backend:
+    _mailer_backend = _explicit_email_backend
+elif BREVO_API_KEY:
+    _mailer_backend = _brevo_backend
+else:
+    _mailer_backend = _console_backend
+
+# Django 6.1 sends mail through MAILERS. EMAIL_BACKEND cannot be set
+# alongside MAILERS. The chosen backend is Brevo when BREVO_API_KEY is
+# set, otherwise the console backend.
+if _mailer_backend == _brevo_backend:
+    MAILERS = {
+        'default': {
+            'BACKEND': _mailer_backend,
+            'OPTIONS': {
+                'fail_silently': BREVO_FAIL_SILENTLY,
+                'timeout': BREVO_EMAIL_TIMEOUT,
+                'api_key': BREVO_API_KEY,
+            },
+        },
+    }
+else:
+    MAILERS = {
+        'default': {
+            'BACKEND': _mailer_backend,
+        },
+    }
+
+AUTHENTICATION_BACKENDS = [
+    'accounts.backends.UsernameOrEmailBackend',
+]
+
+CSRF_FAILURE_VIEW = 'accounts.views.csrf_failure'
 
 # Groq Free (Mitoshi Sensei). Empty GROQ_API_KEY keeps the
 # deterministic offline fallback; never commit a real key.

@@ -34,7 +34,7 @@
                 {{ form.non_field_errors }}
             {% endif %}
 
-            <label for="{{ form.username.id_for_label }}">USERNAME</label>
+            <label for="{{ form.username.id_for_label }}">USERNAME OR EMAIL</label>
             {{ form.username }}
             {{ form.username.errors }}
 
@@ -44,6 +44,9 @@
 
             <button type="submit" class="btn-block">LOG IN</button>
         </form>
+        <p class="auth-forgot">
+            <a href="{% url 'password_reset' %}">Forgot password?</a>
+        </p>
     </div>
 
     <p class="auth-switch boot-stagger boot-delay-2">No account yet? <a href="{% url 'signup' %}">SIGN UP</a></p>

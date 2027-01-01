@@ -22,10 +22,11 @@ WELCOME_DIALOGUE = (
 SIGNUP_GUIDANCE = (
     "Choose a hunter name the System can record.",
     "Set a password only you know, then confirm it.",
+    "Agree to the Terms and Privacy Policy before the account is opened.",
 )
 
 LOGIN_GUIDANCE = (
-    "State your hunter name and password.",
+    "State your hunter name or email, then your password.",
     "The System will reopen your path from where you left it.",
 )
 

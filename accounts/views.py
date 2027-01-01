@@ -1,16 +1,30 @@
-from django.shortcuts import render, redirect
-from django.contrib.auth import login
+from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.shortcuts import redirect, render
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import requires_csrf_token
+from django.views.decorators.http import require_http_methods
 
-from quests.models import Quest, DaySchedule
+from goals.models import Goal
+from quests.models import DaySchedule, Quest
 from quests.scheduling import essential_streak_for, highest_essential_streak_for
 from quests.workouts import workout_streak_for
-from goals.models import Goal
 
-from .forms import SignUpForm, DisplayNameForm, RestDaysForm
+from .export import build_user_export, delete_user_account
+from .forms import (
+    AccountEmailForm,
+    DeleteAccountForm,
+    DisplayNameForm,
+    RestDaysForm,
+    SignUpForm,
+)
+from .legal import LEGAL_CONSENT_VERSION, LEGAL_LAST_UPDATED, LEGAL_OPERATOR
 
 
+@never_cache
+@require_http_methods(["GET", "POST"])
 def signup(request):
     """Show a signup form, and log the user in immediately on success."""
 
@@ -21,6 +35,10 @@ def signup(request):
             # .save() creates the actual User account. This also
             # triggers our post_save signal, which creates a Profile.
             user = form.save()
+            profile = user.profile
+            profile.terms_consent_at = timezone.now()
+            profile.terms_consent_version = LEGAL_CONSENT_VERSION
+            profile.save(update_fields=["terms_consent_at", "terms_consent_version"])
 
             # Log the new user in right away, rather than making
             # them log in again immediately after signing up.
@@ -48,6 +66,7 @@ def profile(request):
     rest_form = RestDaysForm(
         initial={"rest_days": [str(day) for day in sorted(user_profile.rest_weekday_set())]}
     )
+    email_form = AccountEmailForm(request.user)
 
     if request.method == "POST":
         if request.POST.get("save_rest_days"):
@@ -56,6 +75,13 @@ def profile(request):
             if rest_form.is_valid():
                 user_profile.rest_days = rest_form.cleaned_rest_days()
                 user_profile.save(update_fields=["rest_days"])
+                return redirect("profile")
+        elif request.POST.get("save_email"):
+            email_form = AccountEmailForm(request.user, request.POST)
+            form = DisplayNameForm(instance=user_profile)
+            if email_form.is_valid():
+                request.user.email = email_form.cleaned_data["email"]
+                request.user.save(update_fields=["email"])
                 return redirect("profile")
         else:
             form = DisplayNameForm(request.POST, instance=user_profile)
@@ -94,6 +120,7 @@ def profile(request):
         "profile": user_profile,
         "form": form,
         "rest_form": rest_form,
+        "email_form": email_form,
         "display_name": display_name,
         "hunter_title": latest_title(request.user),
         "hall_of_thoth": hall_unlocked(request.user),
@@ -107,3 +134,81 @@ def profile(request):
         "date_joined": request.user.date_joined,
     }
     return render(request, "accounts/profile.html", context)
+
+
+@login_required
+@require_http_methods(["GET"])
+def export_account(request):
+    """Download this hunter's data as JSON."""
+
+    payload = build_user_export(request.user)
+    response = JsonResponse(payload, json_dumps_params={"indent": 2})
+    filename = f"status-window-{request.user.username}.json"
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+@login_required
+@never_cache
+@require_http_methods(["GET", "POST"])
+def delete_account(request):
+    """Confirm password and typed DELETE, then remove the account."""
+
+    if request.method == "POST":
+        form = DeleteAccountForm(request.user, request.POST)
+        if form.is_valid():
+            delete_user_account(request.user)
+            logout(request)
+            return redirect("account_deleted")
+    else:
+        form = DeleteAccountForm(request.user)
+
+    return render(request, "accounts/delete_account.html", {"form": form})
+
+
+@never_cache
+def account_deleted(request):
+    """Goodbye page shown after a successful deletion."""
+
+    return render(request, "accounts/account_deleted.html")
+
+
+@never_cache
+def privacy(request):
+    """POPIA privacy notice in the app theme."""
+
+    return render(
+        request,
+        "legal/privacy.html",
+        {
+            "legal_last_updated": LEGAL_LAST_UPDATED,
+            "legal_operator": LEGAL_OPERATOR,
+        },
+    )
+
+
+@never_cache
+def terms(request):
+    """Terms of use in the app theme."""
+
+    return render(
+        request,
+        "legal/terms.html",
+        {
+            "legal_last_updated": LEGAL_LAST_UPDATED,
+            "legal_operator": LEGAL_OPERATOR,
+        },
+    )
+
+
+@never_cache
+@requires_csrf_token
+def csrf_failure(request, reason=""):
+    """Themed CSRF failure page. Tell the hunter to refresh and retry."""
+
+    return render(
+        request,
+        "csrf_failure.html",
+        status=403,
+    )

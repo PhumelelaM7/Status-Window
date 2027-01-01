@@ -17,7 +17,7 @@ swap it everywhere.
 - The app is switched off if you do not extend it. Every month, open the **Web**
   tab and click **Run until 3 months from today**. Calendar it.
 - SQLite only (no MySQL on free). The code supports this with `DB_ENGINE=sqlite`.
-- Outbound internet from the server is limited to an allowlist. The app does not need any.
+- Outbound internet from the server is limited to an allowlist. Groq (`api.groq.com`) and Brevo (`api.brevo.com`) must be on that list if you use live AI or password-reset email. SMTP is not usable on the free plan.
 
 ## 1. Create the account (the owner does this)
 
@@ -81,6 +81,9 @@ DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS=False
 SENSEI_DAILY_GROQ_LIMIT=25
 SENSEI_GROQ_TOKENS_PER_MINUTE=7000
 SENSEI_ANON_GLOBAL_DAILY_LIMIT=200
+# Password reset and other mail. Leave BREVO_API_KEY empty to print mail to the log.
+# BREVO_API_KEY=your-brevo-api-key
+# DEFAULT_FROM_EMAIL=noreply@your-verified-sender
 ```
 
 Save with Ctrl+O, Enter, Ctrl+X. The `.env` file is ignored by git. Never commit it.
@@ -92,8 +95,11 @@ cd ~/Status-Window
 python manage.py migrate
 python manage.py collectstatic --noinput
 python manage.py move_goal_proofs
+python manage.py purge_sensei_logs
 python manage.py createsuperuser   # skip if you will load your data in section 9
 ```
+
+`migrate` adds consent fields and, only when no two accounts share an email, a case-insensitive unique index on email. If duplicates exist, migrate prints them and leaves the rows in place.
 
 `collectstatic` copies CSS, JS and icons into `staticfiles/`. The app serves them
 itself through WhiteNoise, so you do **not** need a Static files mapping for
@@ -164,6 +170,7 @@ pip install -r /tmp/req-server.txt   # only when requirements.txt changed
 python manage.py migrate
 python manage.py collectstatic --noinput
 python manage.py move_goal_proofs
+python manage.py purge_sensei_logs
 mkdir -p private_media
 ```
 
@@ -258,7 +265,10 @@ All settings come from environment variables (see `.env.example`):
 | `DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS` | Send HSTS to subdomains | `False` |
 | `DJANGO_SECURE_PROXY_SSL_HEADER` | Proxy header that means HTTPS | `HTTP_X_FORWARDED_PROTO,https` |
 | `DJANGO_TRUSTED_PROXY` | Trust `X-Real-IP` or the last `X-Forwarded-For` hop | `False` (set `True` on PythonAnywhere) |
-| `DJANGO_EMAIL_BACKEND` | Email backend | console (prints emails) |
+| `DJANGO_EMAIL_BACKEND` | Optional email backend override | Brevo when `BREVO_API_KEY` is set, otherwise console |
+| `BREVO_API_KEY` | Brevo HTTP API key. Empty keeps the console backend | empty |
+| `DEFAULT_FROM_EMAIL` | From address for Brevo mail. Sender name is Status Window | empty |
+| `BREVO_FAIL_SILENTLY` | If True, a Brevo failure is logged and the page still loads | `True` |
 | `DB_ENGINE` | `mysql` or `sqlite` | `mysql` |
 | `DB_PATH` | SQLite file | `db.sqlite3` in the project folder |
 | `PRIVATE_MEDIA_ROOT` | Private folder for goal proof images | `private_media/` in the project folder |
@@ -274,6 +284,12 @@ Client IP for anonymous caps and form rate limits uses `REMOTE_ADDR` unless
 `DJANGO_TRUSTED_PROXY=True`. On PythonAnywhere set that flag so the app uses
 `X-Real-IP` when present, otherwise the **last** `X-Forwarded-For` entry. The
 first `X-Forwarded-For` value can be spoofed and is never trusted.
+
+Password reset mail needs `BREVO_API_KEY` and `DEFAULT_FROM_EMAIL`. The sender address must be verified in Brevo. On PythonAnywhere, allow outbound HTTPS to `api.brevo.com`. SMTP will not work on the free plan.
+
+If migrate reports duplicate emails, do not delete rows automatically. Resolve the duplicates, then run migrate again if you want the database unique index. Until then, signup and profile forms still reject a taken email.
+
+CSRF: keep `DJANGO_CSRF_TRUSTED_ORIGINS=https://statuswindow.pythonanywhere.com`. HTML pages that contain forms are sent with `Cache-Control: no-store`. If a hunter sees "This form expired", they should refresh and submit again.
 
 On your own computer, keep `DJANGO_DEBUG=True` (and a `DJANGO_SECRET_KEY`) in your local
 `.env`. With DEBUG on, secure cookies and the production checks are off, so local

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}Privacy — Status Window{% endblock %}
+
+{% block content %}
+<div class="hud-frame legal-page">
+    <span class="hud-corners" aria-hidden="true"></span>
+    <p class="hud-title">[ PRIVACY ]</p>
+    <div class="auth-rule"></div>
+    <p class="legal-draft">Draft, last updated {{ legal_last_updated }}</p>
+    <p>This notice explains how Status Window handles personal information. The operator is {{ legal_operator }}. It is written for a free habit app. It is a draft for the owner to review.</p>
+
+    <h2>Who we are</h2>
+    <p>Status Window is operated by {{ legal_operator }}. For privacy questions, use the in-app <a href="{% url 'sensei_support' %}">support form</a>.</p>
+
+    <h2>What we store</h2>
+    <p>When you create an account we store your username, email, password hash, and the time and version of the consent you gave at signup.</p>
+    <p>We also store the data you put into the app: quests, day notes, goals, goal reports, workout logs, rest days, and pain flags on exercises. Pain flags and workout logs are health-related. Under POPIA they are special personal information. We process them only to run the training features you use, such as skipping a flagged movement and keeping a workout streak.</p>
+    <p>If you upload a proof image for a goal report, we store that image in private storage and show it only to you.</p>
+    <p>If you chat with Mitoshi, we store the messages so the conversation can continue. Chat older than 90 days is deleted by the <code>purge_sensei_logs</code> job.</p>
+    <p>Support notes you send through the in-app form are stored so a person can read them.</p>
+
+    <h2>AI processing</h2>
+    <p>Mitoshi chat and some coaching features send the relevant text to a third-party AI provider, Groq Inc., in the United States, so a reply can be generated. We do not claim how Groq trains or retains that text beyond what we can verify here: the data is processed by Groq Inc. in the US to produce the reply.</p>
+
+    <h2>Why we process this</h2>
+    <p>We process account and training data to provide the app, keep your streak and quests, judge goal reports, and answer support notes. Health-related workout data is processed because you asked the app to track training, and because you consented at signup.</p>
+
+    <h2>How long we keep it</h2>
+    <p>Account, quest, goal, workout, and proof data stay until you delete your account. Sensei chat is purged after 90 days. Rate-limit counters are short-lived operational records.</p>
+
+    <h2>Your rights</h2>
+    <p>You may ask to access, correct, or delete your personal information, and you may object to processing. In the app you can download a JSON copy of your data from Status, edit your display name and email, and delete your account. You can also use the support form to make a request. After deletion we remove the account and the rows and private proof files that belong to it.</p>
+
+    <h2>Cookies</h2>
+    <p>The app uses a session cookie to keep you logged in and a CSRF cookie to protect forms. These are needed for the service to work.</p>
+
+    <h2>Contact</h2>
+    <p>Contact the operator through the in-app <a href="{% url 'sensei_support' %}">support form</a>. Operator: {{ legal_operator }}.</p>
+</div>
+{% endblock %}

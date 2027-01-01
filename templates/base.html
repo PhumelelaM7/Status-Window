@@ -85,6 +85,14 @@
 
         {% block content %}
         {% endblock %}
+
+        <footer class="site-footer">
+            <a href="{% url 'privacy' %}">Privacy</a>
+            <span aria-hidden="true">·</span>
+            <a href="{% url 'terms' %}">Terms</a>
+            <span aria-hidden="true">·</span>
+            <a href="{% url 'sensei_support' %}">Support</a>
+        </footer>
     </div>
 
     {% if user.is_authenticated %}

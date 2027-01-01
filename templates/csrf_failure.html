@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}Please refresh — Status Window{% endblock %}
+
+{% block body_class %}auth-body{% endblock %}
+
+{% block content %}
+    <div class="hud-frame auth-card">
+        <span class="hud-corners" aria-hidden="true"></span>
+        <p class="hud-title">[ SYSTEM ]</p>
+        <div class="auth-rule"></div>
+        <p class="mitoshi-line">This form expired. Refresh the page and try again.</p>
+        <p class="sensei-help">The security token on the page no longer matches. A refresh loads a new one.</p>
+        <p class="auth-switch"><a href="{% url 'login' %}">BACK TO LOGIN</a></p>
+        <p class="auth-switch"><a href="{% url 'signup' %}">SIGN UP</a></p>
+    </div>
+{% endblock %}

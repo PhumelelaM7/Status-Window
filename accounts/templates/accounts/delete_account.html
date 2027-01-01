@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}Delete account — Status Window{% endblock %}
+
+{% block content %}
+<div class="hud-frame">
+    <span class="hud-corners" aria-hidden="true"></span>
+    <p class="hud-title">[ DELETE ACCOUNT ]</p>
+    <div class="auth-rule"></div>
+    <p class="mitoshi-line">This removes the account, quests, goals, reports, workout logs, proof images, and Sensei messages. It cannot be undone.</p>
+    <p class="sensei-help">Download your data first if you want a copy.</p>
+    <p class="auth-switch"><a href="{% url 'export_account' %}">[ DOWNLOAD MY DATA ]</a></p>
+
+    <form method="post" class="stack-form">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+            {{ form.non_field_errors }}
+        {% endif %}
+
+        <label for="{{ form.password.id_for_label }}">PASSWORD</label>
+        {{ form.password }}
+        {{ form.password.errors }}
+
+        <label for="{{ form.confirm.id_for_label }}" style="margin-top: 14px;">TYPE DELETE TO CONFIRM</label>
+        {{ form.confirm }}
+        {{ form.confirm.errors }}
+
+        <button type="submit" class="btn-block">DELETE MY ACCOUNT</button>
+    </form>
+    <p class="auth-switch"><a href="{% url 'profile' %}">BACK TO STATUS</a></p>
+</div>
+{% endblock %}
