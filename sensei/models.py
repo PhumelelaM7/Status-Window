@@ -334,6 +334,10 @@ class MorningBriefing(models.Model):
     focus_line = models.TextField(blank=True)
     used_fallback = models.BooleanField(default=False)
     briefing_seen = models.BooleanField(default=False)
+    # One Essential pick per hunter per local day. Skip records the
+    # offer without changing tiers.
+    essential_pick_recorded = models.BooleanField(default=False)
+    essential_pick_skipped = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -4,7 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.utils import timezone
 
 from quests.models import Quest, DaySchedule
-from quests.scheduling import compute_streak, compute_highest_streak
+from quests.scheduling import essential_streak_for, highest_essential_streak_for
 from quests.workouts import workout_streak_for
 from goals.models import Goal
 
@@ -74,16 +74,12 @@ def profile(request):
         user=request.user, is_completed=True
     ).count()
 
-    # Same cleared-date set the day page uses, so the numbers match.
-    cleared_dates = set(
-        DaySchedule.objects.filter(
-            user=request.user, is_cleared=True
-        ).values_list("date", flat=True)
-    )
-    days_cleared = len(cleared_dates)
-    # Current streak ends today. Highest is the longest run ever.
-    streak = compute_streak(cleared_dates, timezone.localdate())
-    highest_streak = compute_highest_streak(cleared_dates)
+    days_cleared = DaySchedule.objects.filter(
+        user=request.user, is_cleared=True
+    ).count()
+    # Current streak follows Essential completion, matching Today.
+    streak = essential_streak_for(request.user, timezone.localdate())
+    highest_streak = highest_essential_streak_for(request.user, timezone.localdate())
     workout_streak = workout_streak_for(request.user, timezone.localdate())
 
     # Active goals only — completed or inactive goals stay off this list.

@@ -31,6 +31,11 @@ from .services import get_active_restriction, rank_progress_frozen
 from .unlocks import FEATURE_SENSEI, FEATURE_TODAY, feature_unlocked
 
 
+# Session flag so the briefing can continue after the Essential pick.
+SESSION_BRIEFING_CONTINUE = "morning_briefing_continue"
+ESSENTIAL_PICK_PROMPT = "Which must happen today, hunter?"
+
+
 # Deterministic focus line used when Groq is missing, errors, or
 # returns text Mitoshi would not say.
 FALLBACK_FOCUS = (
@@ -48,10 +53,9 @@ SKIP_PREFIXES = (
 def streak_days_label(streak):
     """Human streak count for the briefing STREAK section."""
 
-    count = max(0, int(streak or 0))
-    if count == 1:
-        return "1 day"
-    return f"{count} days"
+    from quests.scheduling import streak_days_label as _label
+
+    return _label(streak)
 
 
 def greeting_for_hour(hour):
@@ -380,6 +384,101 @@ def remember_the_fire_line(user, today=None, rng=None):
     }
 
 
+def todays_pick_quests(user, today=None):
+    """Enabled quests for the morning Essential pick, workouts first."""
+
+    today = today or timezone.localdate()
+    quests = list(
+        Quest.objects.filter(
+            user=user,
+            scheduled_date=today,
+            is_enabled=True,
+        ).order_by("order", "id")
+    )
+    workouts = [quest for quest in quests if quest.is_workout]
+    others = [quest for quest in quests if not quest.is_workout]
+    return workouts + others
+
+
+def essential_pick_payload(user, today=None, row=None):
+    """Pick-step data, or None when the offer is closed or unneeded."""
+
+    today = today or timezone.localdate()
+    if not feature_unlocked(user, FEATURE_TODAY):
+        return None
+    row = row or get_or_create_briefing(user, today)
+    if row.essential_pick_recorded:
+        return None
+    quests = todays_pick_quests(user, today)
+    if not quests:
+        return None
+    rows = []
+    for quest in quests:
+        locked = bool(quest.is_workout)
+        rows.append(
+            {
+                "id": quest.id,
+                "title": quest.title,
+                "is_workout": locked,
+                "checked": locked or quest.category == Quest.ESSENTIAL,
+                "locked": locked,
+            }
+        )
+    return {
+        "prompt": ESSENTIAL_PICK_PROMPT,
+        "quests": rows,
+        "submit_url": reverse("briefing_essential_pick"),
+        "skip_url": reverse("briefing_essential_pick"),
+    }
+
+
+def apply_essential_pick(user, selected_ids=None, skipped=False, today=None):
+    """Record today's Essential pick and, unless skipped, rewrite tiers.
+
+    Workout quests stay Essential. Ticked non-workout quests become
+    Essential. Unticked non-workout quests become Flexible. Only
+    quests dated today are changed. A second call the same local
+    day is a no-op.
+    """
+
+    today = today or timezone.localdate()
+    row = get_or_create_briefing(user, today)
+    if row.essential_pick_recorded:
+        return row
+
+    if not skipped:
+        selected = set()
+        for raw in selected_ids or []:
+            try:
+                selected.add(int(raw))
+            except (TypeError, ValueError):
+                continue
+        quests = Quest.objects.filter(
+            user=user,
+            scheduled_date=today,
+            is_enabled=True,
+        )
+        for quest in quests:
+            if quest.is_workout:
+                if quest.category != Quest.ESSENTIAL:
+                    quest.category = Quest.ESSENTIAL
+                    quest.save(update_fields=["category"])
+                continue
+            next_category = (
+                Quest.ESSENTIAL if quest.id in selected else Quest.FLEXIBLE
+            )
+            if quest.category != next_category:
+                quest.category = next_category
+                quest.save(update_fields=["category"])
+
+    MorningBriefing.objects.filter(pk=row.pk, essential_pick_recorded=False).update(
+        essential_pick_recorded=True,
+        essential_pick_skipped=bool(skipped),
+    )
+    row.refresh_from_db()
+    return row
+
+
 def should_skip_briefing_path(path):
     """True on pages that must not open the briefing window."""
 
@@ -444,6 +543,7 @@ def build_briefing_payload(user, return_notice=None, today=None, now=None):
         "begin_url": begin_url,
         "return_notice": return_notice,
         "date": today,
+        "pick": essential_pick_payload(user, today),
     }
 
 
@@ -465,11 +565,18 @@ def consume_morning_briefing(request, return_notice=None):
 
     today = timezone.localdate()
     row = get_or_create_briefing(user, today)
-    if row.briefing_seen:
+    continue_briefing = False
+    session = getattr(request, "session", None)
+    if session is not None:
+        continue_briefing = bool(session.pop(SESSION_BRIEFING_CONTINUE, False))
+        if continue_briefing:
+            session.modified = True
+    if row.briefing_seen and not continue_briefing:
         return None
 
     payload = build_briefing_payload(user, return_notice=return_notice, today=today)
-    MorningBriefing.objects.filter(pk=row.pk, briefing_seen=False).update(
-        briefing_seen=True
-    )
+    if not row.briefing_seen:
+        MorningBriefing.objects.filter(pk=row.pk, briefing_seen=False).update(
+            briefing_seen=True
+        )
     return payload

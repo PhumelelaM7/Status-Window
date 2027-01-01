@@ -23,6 +23,7 @@
   },
   "quests_and_tiers": {
     "tiers": "Quests sit in three tiers: Essential, Flexible, and Optional. Each tier has its own mini-schedule on Today.",
+    "morning_pick": "Each morning Mitoshi asks which quests must happen today. Workout quests stay Essential. Other ticked quests become Essential and unticked ones become Flexible for that day only.",
     "today": "Daily Quests open after the hunter first speaks with Mitoshi. The Today board shows the computed timeline after Start My Day.",
     "complete": "A quest is marked complete on Today. Workout quests stay open until every linked exercise is ticked."
   },
@@ -35,7 +36,7 @@
     "mobility": "On a rest day the hunter can start a 10-minute Mobility flow session from Today."
   },
   "streaks": {
-    "day_streak": "The day streak counts consecutive cleared days ending today. If today is not cleared yet, the day streak is 0.",
+    "day_streak": "The day streak counts a day only when every Essential quest scheduled that day is done. Rest days and days with no Essential quests hold the streak. A workout whose only unfinished exercises are pain-flagged counts as done.",
     "workout_streak": "The workout streak counts consecutive local days with a completed workout. Rest days are skipped. If today is an open training day, the streak still counts back from yesterday."
   },
   "penalty_zone": {
@@ -71,7 +72,7 @@
     "locks": "A locked page redirects to Mitoshi. Hiding a nav link is not the lock; Django enforces it."
   },
   "morning_briefing": {
-    "what": "Once per local calendar day, signed-in hunters see a morning briefing with today's workout, streak, and a short focus line.",
+    "what": "Once per local calendar day, signed-in hunters see a morning briefing with today's workout, streak, and a short focus line. Mitoshi also asks which quests must happen today.",
     "cache": "The focus line is generated once and cached for that day. A reload does not ask Groq again.",
     "remember": "If yesterday had a missed workout, the Penalty Zone is active, or the training streak is 0 after being 3 or more, the briefing adds a REMEMBER line from a past PASS report with proof, or a completed-workout count when no proof exists."
   },

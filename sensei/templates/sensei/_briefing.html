@@ -45,6 +45,45 @@
             <span class="typewriter" data-typewriter>{{ briefing.greeting }}</span>
         </p>
 
+        {% if briefing.pick %}
+            <div class="briefing-block briefing-pick" id="briefing-pick">
+                <p class="briefing-kicker">ESSENTIAL PICK</p>
+                <p class="mitoshi-line">{{ briefing.pick.prompt }}</p>
+                <form method="post" action="{{ briefing.pick.submit_url }}" class="briefing-pick-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <ul class="briefing-pick-list">
+                        {% for quest in briefing.pick.quests %}
+                            <li class="{% if quest.locked %}briefing-pick-locked{% endif %}">
+                                <label>
+                                    {% if quest.locked %}
+                                        <input type="checkbox" checked disabled>
+                                        <span>{{ quest.title }}</span>
+                                        <span class="briefing-pick-lock">WORKOUT · ESSENTIAL</span>
+                                    {% else %}
+                                        <input type="checkbox"
+                                               name="essential_ids"
+                                               value="{{ quest.id }}"
+                                               {% if quest.checked %}checked{% endif %}>
+                                        <span>{{ quest.title }}</span>
+                                    {% endif %}
+                                </label>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                    <button type="submit" class="btn btn-block briefing-pick-submit">
+                        Lock today's Essentials
+                    </button>
+                </form>
+                <form method="post" action="{{ briefing.pick.skip_url }}" class="briefing-pick-skip-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <input type="hidden" name="skip" value="1">
+                    <button type="submit" class="briefing-pick-skip">Skip for today</button>
+                </form>
+            </div>
+        {% endif %}
+
         {% if briefing.quests_unlocked %}
             <div class="briefing-block briefing-training">
                 <p class="briefing-kicker">TODAY'S WORKOUT</p>

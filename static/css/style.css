@@ -404,6 +404,14 @@ em {
     white-space: nowrap;
 }
 
+.streak-reset-line {
+    margin: 0 0 12px;
+    color: var(--danger);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    line-height: 1.35;
+}
+
 .date-nav {
     display: flex;
     align-items: center;
@@ -3729,6 +3737,66 @@ select {
 .briefing-begin {
     margin-top: 8px;
     text-align: center;
+}
+
+.briefing-pick-list {
+    margin: 8px 0 10px;
+    padding: 0;
+    list-style: none;
+}
+
+.briefing-pick-list li {
+    margin: 0 0 6px;
+    padding: 8px 10px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+}
+
+.briefing-pick-list label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+}
+
+.briefing-pick-list input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--cyan);
+    flex-shrink: 0;
+}
+
+.briefing-pick-locked label {
+    cursor: default;
+    color: var(--muted);
+}
+
+.briefing-pick-lock {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+    color: var(--gold);
+}
+
+.briefing-pick-submit {
+    margin-top: 4px;
+}
+
+.briefing-pick-skip-form {
+    margin-top: 8px;
+    text-align: center;
+}
+
+.briefing-pick-skip {
+    background: transparent;
+    border: 0;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+    box-shadow: none;
+    cursor: pointer;
 }
 
 .briefing-overlay.briefing-gone {

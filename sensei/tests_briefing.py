@@ -279,6 +279,146 @@ class MorningBriefingDayRolloverTests(TestCase):
             ).exists()
         )
 
+
+@override_settings(GROQ_API_KEY="", TIME_ZONE="Africa/Johannesburg")
+class MorningBriefingEssentialPickTests(TestCase):
+    """Mitoshi's morning Essential pick is deterministic and once per day."""
+
+    def setUp(self):
+        self.user = User.objects.create_user("pickhunter", password="test-pass-123")
+        grant_full_unlock(self.user)
+        self.client.login(username="pickhunter", password="test-pass-123")
+        self.today = timezone.localdate()
+        DaySchedule.objects.create(
+            user=self.user,
+            date=self.today,
+            start_time=time(9, 0),
+            day_started=True,
+        )
+        self.workout = Quest.objects.create(
+            user=self.user,
+            title="Dawn workout",
+            scheduled_date=self.today,
+            category=Quest.FLEXIBLE,
+            is_workout=True,
+        )
+        self.must = Quest.objects.create(
+            user=self.user,
+            title="Deep work",
+            scheduled_date=self.today,
+            category=Quest.FLEXIBLE,
+        )
+        self.later = Quest.objects.create(
+            user=self.user,
+            title="Inbox zero",
+            scheduled_date=self.today,
+            category=Quest.OPTIONAL,
+        )
+        self.tomorrow = Quest.objects.create(
+            user=self.user,
+            title="Tomorrow essay",
+            scheduled_date=self.today + timedelta(days=1),
+            category=Quest.OPTIONAL,
+        )
+
+    def test_briefing_lists_pick_step_with_locked_workout(self):
+        response = self.client.get(reverse("sensei_hud"))
+        self.assertContains(response, "Which must happen today, hunter?")
+        self.assertContains(response, "Dawn workout")
+        self.assertContains(response, "WORKOUT · ESSENTIAL")
+        self.assertContains(response, "Deep work")
+        self.assertContains(response, "Inbox zero")
+        self.assertContains(response, "Lock today's Essentials")
+        self.assertContains(response, "Skip for today")
+        self.workout.refresh_from_db()
+        self.assertEqual(self.workout.category, Quest.ESSENTIAL)
+
+    def test_submit_sets_ticked_essential_and_unticked_flexible(self):
+        self.client.get(reverse("sensei_hud"))
+        response = self.client.post(
+            reverse("briefing_essential_pick"),
+            {
+                "essential_ids": [str(self.must.id)],
+                "next": reverse("sensei_hud"),
+            },
+            follow=True,
+        )
+        self.must.refresh_from_db()
+        self.later.refresh_from_db()
+        self.workout.refresh_from_db()
+        self.tomorrow.refresh_from_db()
+        self.assertEqual(self.must.category, Quest.ESSENTIAL)
+        self.assertEqual(self.later.category, Quest.FLEXIBLE)
+        self.assertEqual(self.workout.category, Quest.ESSENTIAL)
+        self.assertEqual(self.tomorrow.category, Quest.OPTIONAL)
+        row = MorningBriefing.objects.get(user=self.user, date=self.today)
+        self.assertTrue(row.essential_pick_recorded)
+        self.assertFalse(row.essential_pick_skipped)
+        self.assertContains(response, "[ SYSTEM ] MORNING BRIEFING")
+        self.assertNotContains(response, "Which must happen today, hunter?")
+
+    def test_pick_is_once_per_local_day(self):
+        self.client.post(
+            reverse("briefing_essential_pick"),
+            {"essential_ids": [str(self.must.id)]},
+        )
+        self.client.post(
+            reverse("briefing_essential_pick"),
+            {"essential_ids": [str(self.later.id)]},
+        )
+        self.must.refresh_from_db()
+        self.later.refresh_from_db()
+        self.assertEqual(self.must.category, Quest.ESSENTIAL)
+        self.assertEqual(self.later.category, Quest.FLEXIBLE)
+        self.assertEqual(
+            MorningBriefing.objects.filter(user=self.user, date=self.today).count(),
+            1,
+        )
+
+    def test_skip_leaves_tiers_unchanged(self):
+        self.must.category = Quest.FLEXIBLE
+        self.must.save(update_fields=["category"])
+        self.later.category = Quest.OPTIONAL
+        self.later.save(update_fields=["category"])
+        self.client.post(
+            reverse("briefing_essential_pick"),
+            {"skip": "1"},
+        )
+        self.must.refresh_from_db()
+        self.later.refresh_from_db()
+        self.workout.refresh_from_db()
+        self.assertEqual(self.must.category, Quest.FLEXIBLE)
+        self.assertEqual(self.later.category, Quest.OPTIONAL)
+        self.assertEqual(self.workout.category, Quest.ESSENTIAL)
+        row = MorningBriefing.objects.get(user=self.user, date=self.today)
+        self.assertTrue(row.essential_pick_recorded)
+        self.assertTrue(row.essential_pick_skipped)
+
+    def test_workout_cannot_be_demoted(self):
+        self.client.post(
+            reverse("briefing_essential_pick"),
+            {"essential_ids": []},
+        )
+        self.workout.refresh_from_db()
+        self.assertTrue(self.workout.is_workout)
+        self.assertEqual(self.workout.category, Quest.ESSENTIAL)
+        self.workout.category = Quest.FLEXIBLE
+        self.workout.save()
+        self.workout.refresh_from_db()
+        self.assertEqual(self.workout.category, Quest.ESSENTIAL)
+
+    def test_pick_does_not_call_groq(self):
+        with override_settings(GROQ_API_KEY="test-key"):
+            with patch("sensei.client.call_groq") as mocked:
+                mocked.return_value = '{"focus": "Hold the line, hunter."}'
+                self.client.get(reverse("sensei_hud"))
+                calls_after_briefing = mocked.call_count
+                self.client.post(
+                    reverse("briefing_essential_pick"),
+                    {"essential_ids": [str(self.must.id)]},
+                )
+                self.assertEqual(mocked.call_count, calls_after_briefing)
+
     def test_greeting_follows_local_hour(self):
         self.assertIn("morning", greeting_for_hour(8).lower())
         self.assertIn("underway", greeting_for_hour(14).lower())
@@ -298,11 +438,19 @@ class MorningBriefingStreakLabelTests(TestCase):
     def _clear_days(self, count):
         today = timezone.localdate()
         for offset in range(count):
+            day = today - timedelta(days=offset)
             DaySchedule.objects.create(
                 user=self.user,
-                date=today - timedelta(days=offset),
+                date=day,
                 is_cleared=True,
                 day_started=True,
+            )
+            Quest.objects.create(
+                user=self.user,
+                title=f"Essential {offset}",
+                scheduled_date=day,
+                category=Quest.ESSENTIAL,
+                is_completed=True,
             )
 
     def test_streak_label_pluralization(self):
