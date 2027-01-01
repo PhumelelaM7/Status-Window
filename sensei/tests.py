@@ -14,7 +14,7 @@ from django.utils import timezone
 from accounts.models import level_for_xp, rank_for_level
 from goals.models import Goal
 from quests.models import Quest
-from sensei.client import complete, fallback_payload, turns_remaining
+from sensei.client import call_groq, complete, fallback_payload, turns_remaining
 from sensei.models import GoalJudgment, RestrictionState, SenseiMessage
 from sensei.unlocks import grant_full_unlock
 from sensei.services import (
@@ -66,6 +66,67 @@ class SenseiClientFallbackTests(TestCase):
         data = json.loads(raw)
         self.assertIn("reply", data)
         self.assertIn("rate-limited", data["reason"])
+
+    def test_call_groq_sends_user_agent_and_authorization(self):
+        body = json.dumps({
+            "choices": [{"message": {"content": '{"reply": "Stand."}'}}],
+        }).encode("utf-8")
+
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return body
+
+        captured = {}
+
+        def fake_urlopen(request, timeout=None):
+            captured["request"] = request
+            captured["timeout"] = timeout
+            return FakeResponse()
+
+        with override_settings(GROQ_API_KEY="test-key"):
+            with patch("sensei.client.urllib.request.urlopen", side_effect=fake_urlopen):
+                content = call_groq([{"role": "user", "content": "Hello"}])
+
+        self.assertEqual(content, '{"reply": "Stand."}')
+        request = captured["request"]
+        user_agent = request.get_header("User-agent")
+        self.assertTrue(user_agent)
+        self.assertFalse(user_agent.startswith("Python-urllib/"))
+        self.assertEqual(request.get_header("Authorization"), "Bearer test-key")
+
+    def test_http_403_returns_busy_fallback_and_logs_warning(self):
+        error = urllib.error.HTTPError(
+            "https://api.groq.com/openai/v1/chat/completions",
+            403,
+            "Forbidden",
+            hdrs=None,
+            fp=BytesIO(b"error code: 1010"),
+        )
+        with override_settings(GROQ_API_KEY="test-key"):
+            with patch("sensei.client.urllib.request.urlopen", side_effect=error):
+                with self.assertLogs("sensei.client", level="WARNING") as captured:
+                    raw = complete(
+                        self.user,
+                        [{"role": "user", "content": "Hello"}],
+                        user_text="Hello",
+                        kind="chat",
+                    )
+        data = json.loads(raw)
+        self.assertEqual(
+            data["reply"],
+            "The desk is busy, hunter. Try again in a minute.",
+        )
+        joined = "\n".join(captured.output)
+        self.assertIn("HTTPError", joined)
+        self.assertIn("403", joined)
+        self.assertNotIn("test-key", joined)
+        self.assertNotIn("Hello", joined)
 
     def test_fallback_judgment_fails_thin_proof_and_passes_detailed_proof(self):
         fail = fallback_payload(kind="judge", user_text="nope")
