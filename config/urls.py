@@ -36,7 +36,7 @@ urlpatterns = [
     path('accounts/profile/', profile, name='profile'),
 ]
 
-# Local DEBUG serves uploaded proof images. On PythonAnywhere, map
-# /media/ to MEDIA_ROOT in the Web tab instead.
+# Local DEBUG may serve non-proof media. Goal proofs live in
+# PRIVATE_MEDIA_ROOT and are never exposed under /media/.
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

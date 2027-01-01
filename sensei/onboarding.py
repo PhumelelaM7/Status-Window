@@ -187,7 +187,7 @@ def answers_from_profile(profile):
     }
 
 
-def _phrase_plan(plan):
+def _phrase_plan(plan, user=None):
     """Ask Groq only to phrase the summary and quit-reason line."""
 
     from .client import call_groq, groq_api_key
@@ -218,7 +218,7 @@ def _phrase_plan(plan):
     try:
         import json
 
-        raw = call_groq(prompt, max_tokens=180)
+        raw = call_groq(prompt, max_tokens=180, user=user, kind="onboarding")
         data = json.loads(raw)
         summary = str(data.get("summary") or "").strip() or fallback_summary
         quit_line = str(data.get("quit_line") or "").strip() or fallback_quit
@@ -232,7 +232,7 @@ def propose_plan(user, profile=None):
 
     profile = profile or get_or_create_onboarding(user)
     plan = build_starter_plan(answers_from_profile(profile))
-    summary, quit_line = _phrase_plan(plan)
+    summary, quit_line = _phrase_plan(plan, user=user)
     profile.proposed_plan = plan
     profile.plan_summary = summary
     profile.quit_line = quit_line

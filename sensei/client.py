@@ -114,13 +114,15 @@ def _chat_fallback_json(user_text, mode):
 
 
 def groq_api_key():
-    """Return the Groq API key from Django settings or the environment."""
+    """Return the Groq API key from Django settings or the environment.
 
-    return (
-        getattr(settings, "GROQ_API_KEY", None)
-        or os.getenv("GROQ_API_KEY")
-        or ""
-    ).strip()
+    An explicitly empty GROQ_API_KEY setting stays empty. Tests set
+    that value so a leftover process env cannot send live traffic.
+    """
+
+    if hasattr(settings, "GROQ_API_KEY"):
+        return str(getattr(settings, "GROQ_API_KEY") or "").strip()
+    return (os.getenv("GROQ_API_KEY") or "").strip()
 
 
 def groq_model():
@@ -344,24 +346,34 @@ def _post_groq(api_key, payload):
     return _extract_content(body)
 
 
-def call_groq(messages, max_tokens=None):
+def call_groq(messages, max_tokens=None, user=None, kind="chat"):
     """POST messages to Groq and return the assistant content string.
 
-    Raises on missing key, HTTP errors, timeouts, and malformed
-    bodies so the caller can switch to the fallback.
+    Raises on missing key, HTTP errors, timeouts, budget skips, and
+    malformed bodies so the caller can switch to the fallback.
     A 400 json_validate_failed retries once with max_tokens doubled
-    (cap 1200). A 429 is not retried.
+    (cap 1200). A 429 is not retried; it pauses every Groq call.
     """
+
+    from .budget import GroqSkipped, pause_groq, reserve_groq_call, retry_after_seconds
 
     api_key = groq_api_key()
     if not api_key:
         raise RuntimeError("GROQ_API_KEY is not set.")
 
     tokens = int(max_tokens) if max_tokens else None
+    try:
+        reserve_groq_call(user, messages, tokens, kind=kind)
+    except GroqSkipped:
+        raise
+
     payload = _groq_payload(messages, tokens)
     try:
         return _post_groq(api_key, payload)
     except urllib.error.HTTPError as exc:
+        if exc.code == 429:
+            pause_groq(retry_after_seconds(exc))
+            raise
         if (
             exc.code == 400
             and groq_error_code(exc) == "json_validate_failed"
@@ -369,7 +381,16 @@ def call_groq(messages, max_tokens=None):
         ):
             retry_tokens = min(JSON_RETRY_TOKEN_CAP, tokens * 2)
             if retry_tokens > tokens:
-                return _post_groq(api_key, _groq_payload(messages, retry_tokens))
+                try:
+                    reserve_groq_call(user, messages, retry_tokens, kind=kind)
+                except GroqSkipped:
+                    raise
+                try:
+                    return _post_groq(api_key, _groq_payload(messages, retry_tokens))
+                except urllib.error.HTTPError as retry_exc:
+                    if retry_exc.code == 429:
+                        pause_groq(retry_after_seconds(retry_exc))
+                    raise
         raise
 
 
@@ -412,7 +433,12 @@ def complete(user, messages, user_text="", kind="chat"):
         )
 
     try:
-        return call_groq(messages, max_tokens=signed_in_max_tokens())
+        return call_groq(
+            messages,
+            max_tokens=signed_in_max_tokens(),
+            user=user,
+            kind=kind,
+        )
     except urllib.error.HTTPError as exc:
         _log_groq_failure(exc)
         if kind == "chat":
@@ -430,7 +456,7 @@ def complete(user, messages, user_text="", kind="chat"):
         )
 
 
-def complete_briefing(messages, fallback_text=""):
+def complete_briefing(messages, fallback_text="", user=None):
     """One Groq call for the morning focus line. Does not spend chat turns.
 
     Missing key, HTTP errors, and timeouts return the supplied
@@ -442,7 +468,12 @@ def complete_briefing(messages, fallback_text=""):
         return fallback
 
     try:
-        return call_groq(messages, max_tokens=BRIEFING_MAX_TOKENS)
+        return call_groq(
+            messages,
+            max_tokens=BRIEFING_MAX_TOKENS,
+            user=user,
+            kind="briefing",
+        )
     except urllib.error.HTTPError as exc:
         _log_groq_failure(exc)
         return fallback
@@ -451,7 +482,7 @@ def complete_briefing(messages, fallback_text=""):
         return fallback
 
 
-def complete_reckoning(messages, fallback_text=""):
+def complete_reckoning(messages, fallback_text="", user=None):
     """One Groq call for The Reckoning. Does not spend chat turns.
 
     Missing key, HTTP errors, and timeouts return the supplied
@@ -463,7 +494,7 @@ def complete_reckoning(messages, fallback_text=""):
         return fallback
 
     try:
-        return call_groq(messages, max_tokens=120)
+        return call_groq(messages, max_tokens=120, user=user, kind="reckoning")
     except urllib.error.HTTPError as exc:
         _log_groq_failure(exc)
         return fallback
@@ -472,7 +503,7 @@ def complete_reckoning(messages, fallback_text=""):
         return fallback
 
 
-def complete_thoth(messages, fallback_text=""):
+def complete_thoth(messages, fallback_text="", user=None):
     """One Groq call for a Thoth verdict. Does not spend Sensei chat turns.
 
     Missing key, HTTP errors, and timeouts return the supplied
@@ -484,7 +515,12 @@ def complete_thoth(messages, fallback_text=""):
         return fallback
 
     try:
-        return call_groq(messages, max_tokens=THOTH_MAX_TOKENS)
+        return call_groq(
+            messages,
+            max_tokens=THOTH_MAX_TOKENS,
+            user=user,
+            kind="thoth",
+        )
     except urllib.error.HTTPError as exc:
         _log_groq_failure(exc)
         return fallback
@@ -506,7 +542,12 @@ def complete_anonymous(messages, user_text=""):
         )
 
     try:
-        return call_groq(messages, max_tokens=anonymous_max_tokens())
+        return call_groq(
+            messages,
+            max_tokens=anonymous_max_tokens(),
+            user=None,
+            kind="anonymous",
+        )
     except urllib.error.HTTPError as exc:
         _log_groq_failure(exc)
         return _chat_fallback_json(user_text, mode="anonymous")

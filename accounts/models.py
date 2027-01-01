@@ -158,6 +158,23 @@ class Profile(models.Model):
         return self.display_name or self.user.username
 
 
+class RateLimitHit(models.Model):
+    """One counted POST against a login or public-form rate limit."""
+
+    bucket = models.CharField(max_length=32)
+    ident = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["bucket", "ident", "created_at"]),
+        ]
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.bucket} {self.ident} {self.created_at:%Y-%m-%d %H:%M}"
+
+
 @receiver(post_save, sender=User)
 def create_or_update_profile(sender, instance, created, **kwargs):
     """

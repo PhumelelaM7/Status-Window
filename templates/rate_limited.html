@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}Please wait — Status Window{% endblock %}
+
+{% block body_class %}auth-body{% endblock %}
+
+{% block content %}
+    <div class="hud-frame auth-card">
+        <span class="hud-corners" aria-hidden="true"></span>
+        <p class="hud-title">[ SYSTEM ]</p>
+        <div class="auth-rule"></div>
+        <p class="mitoshi-line">{{ rate_limit_message }}</p>
+        <p class="auth-switch"><a href="{% url 'sensei_welcome' %}">[ BACK TO MITOSHI ]</a></p>
+    </div>
+{% endblock %}

@@ -186,29 +186,50 @@ def is_faq_question(text):
     return lowered.startswith(FAQ_PREFIXES)
 
 
-def faq_cache_key(mode, question):
-    """Stable cache key for one mode + question pair."""
+def faq_cache_key(mode, question, user_id=None):
+    """Stable cache key for one mode + question pair.
 
-    digest = hashlib.sha256(
-        f"{mode}:{normalize_faq_question(question)}".encode("utf-8")
-    ).hexdigest()
+    Signed-in model replies, if cached at all, include the user id.
+    Global keys are reserved for deterministic FAQ answers and for
+    anonymous replies, which carry no personal stats.
+    """
+
+    material = f"{mode}:{normalize_faq_question(question)}"
+    if user_id is not None:
+        material = f"{material}:user:{int(user_id)}"
+    digest = hashlib.sha256(material.encode("utf-8")).hexdigest()
     return f"mitoshi-faq:{digest}"
 
 
-def get_cached_faq(mode, question):
+def cache_safe_payload(payload):
+    """Copy a payload and drop proposed_actions before caching."""
+
+    cleaned = dict(payload or {})
+    cleaned["proposed_actions"] = []
+    return cleaned
+
+
+def get_cached_faq(mode, question, user_id=None):
     """Return a cached FAQ payload, or None."""
 
     if not is_faq_question(question):
         return None
-    return cache.get(faq_cache_key(mode, question))
+    cached = cache.get(faq_cache_key(mode, question, user_id=user_id))
+    if not cached:
+        return None
+    return cache_safe_payload(cached)
 
 
-def set_cached_faq(mode, question, payload):
-    """Store a FAQ payload for 24 hours."""
+def set_cached_faq(mode, question, payload, user_id=None):
+    """Store a FAQ payload for 24 hours. Never stores proposed_actions."""
 
     if not is_faq_question(question):
         return
-    cache.set(faq_cache_key(mode, question), payload, FAQ_CACHE_SECONDS)
+    cache.set(
+        faq_cache_key(mode, question, user_id=user_id),
+        cache_safe_payload(payload),
+        FAQ_CACHE_SECONDS,
+    )
 
 
 def deterministic_faq_reply(question, mode="anonymous"):

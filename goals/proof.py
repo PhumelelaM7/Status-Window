@@ -2,8 +2,13 @@
 
 Validation reads file content (magic bytes), not the filename or
 the browser-supplied Content-Type. Only JPEG, PNG, and WebP under
-3 MB are accepted.
+3 MB are accepted. Accepted files are re-saved with Pillow so EXIF
+and other metadata are stripped.
 """
+
+from io import BytesIO
+
+from django.core.files.uploadedfile import InMemoryUploadedFile
 
 JPEG_MAGIC = b"\xff\xd8\xff"
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
@@ -69,6 +74,64 @@ def validate_proof_image(uploaded):
     uploaded.proof_kind = kind
     uploaded.proof_extension = EXTENSIONS[kind]
     return kind
+
+
+def strip_proof_metadata(uploaded, kind=None):
+    """Re-save the image with Pillow so EXIF and other metadata drop.
+
+    Magic-byte and size checks must already have passed. Returns a
+    new in-memory upload. Raises ProofImageError if Pillow cannot
+    decode the file.
+    """
+
+    from PIL import Image, UnidentifiedImageError
+
+    kind = kind or getattr(uploaded, "proof_kind", None) or validate_proof_image(uploaded)
+    uploaded.seek(0)
+    try:
+        image = Image.open(uploaded)
+        image.load()
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise ProofImageError(
+            "Proof image must be a JPEG, PNG, or WebP file."
+        ) from exc
+
+    format_name = {"jpeg": "JPEG", "png": "PNG", "webp": "WEBP"}[kind]
+    if kind == "jpeg" and image.mode not in {"RGB", "L"}:
+        image = image.convert("RGB")
+    elif kind == "png" and image.mode == "P":
+        image = image.convert("RGBA")
+
+    buffer = BytesIO()
+    save_kwargs = {}
+    if kind == "jpeg":
+        save_kwargs["quality"] = 90
+        save_kwargs["optimize"] = True
+    image.save(buffer, format=format_name, **save_kwargs)
+    payload = buffer.getvalue()
+    if len(payload) > MAX_PROOF_BYTES:
+        raise ProofImageError("Proof image must be 3 MB or smaller.")
+
+    cleaned = InMemoryUploadedFile(
+        file=BytesIO(payload),
+        field_name=getattr(uploaded, "field_name", "proof_image"),
+        name=f"proof{EXTENSIONS[kind]}",
+        content_type=CONTENT_TYPES[kind],
+        size=len(payload),
+        charset=None,
+    )
+    cleaned.proof_kind = kind
+    cleaned.proof_extension = EXTENSIONS[kind]
+    return cleaned
+
+
+def prepare_proof_image(uploaded):
+    """Validate magic bytes and size, then strip metadata."""
+
+    kind = validate_proof_image(uploaded)
+    if kind is None:
+        return None
+    return strip_proof_metadata(uploaded, kind=kind)
 
 
 def proof_url_domain(url):

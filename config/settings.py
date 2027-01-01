@@ -34,6 +34,17 @@ def env_list(name, default=''):
     return [item.strip() for item in os.getenv(name, default).split(',') if item.strip()]
 
 
+def env_int(name, default):
+    """Read an integer environment variable, falling back to default."""
+    raw = os.getenv(name)
+    if raw is None or str(raw).strip() == '':
+        return default
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return default
+
+
 # SECURITY WARNING: don't run with debug turned on in production!
 # DEBUG is off unless DJANGO_DEBUG is set to True (for example in a local .env).
 DEBUG = env_bool('DJANGO_DEBUG', False)
@@ -87,6 +98,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'sensei.middleware.PendingThothAudienceMiddleware',
+    'accounts.middleware.RateLimitMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -121,6 +133,10 @@ if os.getenv('DB_ENGINE', 'mysql').strip().lower() == 'sqlite':
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
             'NAME': os.getenv('DB_PATH') or BASE_DIR / 'db.sqlite3',
+            # Seconds to wait when the single SQLite writer is busy.
+            'OPTIONS': {
+                'timeout': 20,
+            },
         }
     }
 else:
@@ -196,24 +212,47 @@ STORAGES = {
 # In development, let WhiteNoise find files in static/ without collectstatic.
 WHITENOISE_USE_FINDERS = DEBUG
 
-# User-uploaded goal proof images. PythonAnywhere needs a /media/ mapping
-# to MEDIA_ROOT; WhiteNoise serves STATIC_ROOT only.
+# Other public uploads, if any, stay under MEDIA_ROOT. Goal proofs do not.
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+# Goal proof images live here and are streamed only to their owner.
+PRIVATE_MEDIA_ROOT = Path(os.getenv('PRIVATE_MEDIA_ROOT') or (BASE_DIR / 'private_media'))
 FILE_UPLOAD_MAX_MEMORY_SIZE = 3 * 1024 * 1024
 DATA_UPLOAD_MAX_MEMORY_SIZE = 4 * 1024 * 1024
 
-# Production security (only when DEBUG is off). PythonAnywhere terminates HTTPS
-# in front of the app, so trust its forwarded-protocol header.
+# HTTPS. Production defaults apply when DEBUG is False. Tests set
+# DJANGO_DEBUG=True so the suite still talks HTTP to the test client.
+# PythonAnywhere terminates TLS in front of the app, so trust its
+# forwarded-protocol header unless the env overrides it.
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
-    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-    # Off by default: on PythonAnywhere, use the "Force HTTPS" switch in the
-    # Web tab. Turn these on via .env once HTTPS is confirmed working.
-    SECURE_SSL_REDIRECT = env_bool('DJANGO_SECURE_SSL_REDIRECT', False)
-    SECURE_HSTS_SECONDS = int(os.getenv('DJANGO_SECURE_HSTS_SECONDS', '0'))
     SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_SSL_REDIRECT = env_bool('DJANGO_SECURE_SSL_REDIRECT', True)
+    SECURE_HSTS_SECONDS = env_int('DJANGO_SECURE_HSTS_SECONDS', 31536000)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool(
+        'DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS', False
+    )
+    SECURE_HSTS_PRELOAD = env_bool('DJANGO_SECURE_HSTS_PRELOAD', False)
+    proxy_header = os.getenv(
+        'DJANGO_SECURE_PROXY_SSL_HEADER',
+        'HTTP_X_FORWARDED_PROTO,https',
+    ).strip()
+    if proxy_header.lower() in ('', '0', 'false', 'none'):
+        SECURE_PROXY_SSL_HEADER = None
+    else:
+        parts = [item.strip() for item in proxy_header.split(',', 1)]
+        if len(parts) == 2 and parts[0] and parts[1]:
+            SECURE_PROXY_SSL_HEADER = (parts[0], parts[1])
+        else:
+            SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+else:
+    SECURE_SSL_REDIRECT = env_bool('DJANGO_SECURE_SSL_REDIRECT', False)
+    SECURE_HSTS_SECONDS = env_int('DJANGO_SECURE_HSTS_SECONDS', 0)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool(
+        'DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS', False
+    )
+    SECURE_PROXY_SSL_HEADER = None
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
@@ -233,11 +272,20 @@ MAILERS = {
 # Groq Free (Mitoshi Sensei). Empty GROQ_API_KEY keeps the
 # deterministic offline fallback; never commit a real key.
 GROQ_API_KEY = os.getenv('GROQ_API_KEY', '')
+# Tests must never inherit a live key from the process environment.
+if TESTING:
+    GROQ_API_KEY = ''
 GROQ_MODEL = os.getenv('GROQ_MODEL', 'llama-3.3-70b-versatile')
 try:
     SENSEI_DAILY_TURN_LIMIT = int(os.getenv('SENSEI_DAILY_TURN_LIMIT', '15'))
 except ValueError:
     SENSEI_DAILY_TURN_LIMIT = 15
+# One cap for every signed-in Groq kind: chat, judge, goal report,
+# onboarding, briefing, Thoth, and The Reckoning.
+SENSEI_DAILY_GROQ_LIMIT = env_int('SENSEI_DAILY_GROQ_LIMIT', 25)
+SENSEI_GROQ_TOKENS_PER_MINUTE = env_int('SENSEI_GROQ_TOKENS_PER_MINUTE', 7000)
+SENSEI_GROQ_PAUSE_SECONDS = env_int('SENSEI_GROQ_PAUSE_SECONDS', 30)
+SENSEI_JUDGE_REFLECTION_MAX = env_int('SENSEI_JUDGE_REFLECTION_MAX', 1500)
 
 # Anonymous welcome chat: small caps so logged-out Groq use stays cheap.
 try:
@@ -256,6 +304,22 @@ try:
     SENSEI_ANON_MAX_INPUT = int(os.getenv('SENSEI_ANON_MAX_INPUT', '280'))
 except ValueError:
     SENSEI_ANON_MAX_INPUT = 280
+SENSEI_ANON_GLOBAL_DAILY_LIMIT = env_int('SENSEI_ANON_GLOBAL_DAILY_LIMIT', 200)
+# Trust proxy IP headers only when explicitly enabled. On PythonAnywhere
+# set DJANGO_TRUSTED_PROXY=True so client_ip uses X-Real-IP or the LAST
+# X-Forwarded-For hop. The first X-Forwarded-For value is spoofable.
+DJANGO_TRUSTED_PROXY = env_bool('DJANGO_TRUSTED_PROXY', False)
+
+# Public-form rate limits. Counted in the database.
+RATE_LIMIT_LOGIN_IP = env_int('RATE_LIMIT_LOGIN_IP', 10)
+RATE_LIMIT_LOGIN_USERNAME = env_int('RATE_LIMIT_LOGIN_USERNAME', 10)
+RATE_LIMIT_LOGIN_WINDOW_SECONDS = env_int('RATE_LIMIT_LOGIN_WINDOW_SECONDS', 15 * 60)
+RATE_LIMIT_SIGNUP_IP = env_int('RATE_LIMIT_SIGNUP_IP', 5)
+RATE_LIMIT_RESET_IP = env_int('RATE_LIMIT_RESET_IP', 5)
+RATE_LIMIT_SUPPORT_IP = env_int('RATE_LIMIT_SUPPORT_IP', 10)
+RATE_LIMIT_WAITLIST_IP = env_int('RATE_LIMIT_WAITLIST_IP', 10)
+
+TEST_RUNNER = 'config.testrunner.NoNetworkDiscoverRunner'
 try:
     SENSEI_CHAT_MAX_TOKENS = int(os.getenv('SENSEI_CHAT_MAX_TOKENS', '700'))
 except ValueError:

@@ -504,3 +504,50 @@ class AnonymousCounselTurn(models.Model):
 
     def __str__(self):
         return f"{self.ip_address} {self.created_at:%Y-%m-%d %H:%M}"
+
+
+class GroqCallLog(models.Model):
+    """One reserved Groq call, used for the per-user daily cap."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="groq_calls",
+        blank=True,
+        null=True,
+    )
+    kind = models.CharField(max_length=32)
+    tokens = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(fields=["user", "created_at"]),
+        ]
+
+    def __str__(self):
+        who = self.user or "anonymous"
+        return f"{who} {self.kind} {self.created_at:%Y-%m-%d %H:%M}"
+
+
+class GroqMinuteBudget(models.Model):
+    """Estimated Groq tokens reserved in one clock minute."""
+
+    minute = models.DateTimeField(unique=True)
+    tokens = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["-minute"]
+
+    def __str__(self):
+        return f"{self.minute:%Y-%m-%d %H:%M} {self.tokens}"
+
+
+class GroqPauseState(models.Model):
+    """Singleton row that pauses Groq after a 429."""
+
+    paused_until = models.DateTimeField(blank=True, null=True)
+
+    def __str__(self):
+        return f"paused until {self.paused_until}"

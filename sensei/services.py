@@ -387,13 +387,14 @@ def _safe_parse(raw, kind, user_text):
         return parse_sensei_json(fallback_payload(kind=kind, user_text=user_text, reason="invalid-json"))
 
 
-@transaction.atomic
 def chat_with_sensei(user, user_text, confirm_action=None):
     """Store a user turn, ask Mitoshi, persist the reply, optionally apply an action.
 
     The daily cap is checked before the user message is stored so
     a capped request does not consume extra history. Mutations
     from confirm_action run only after validate_proposed_action.
+    Groq is called outside the database transaction so SQLite is
+    not locked for the length of the network request.
     """
 
     SenseiMessage.purge_expired()
@@ -401,7 +402,8 @@ def chat_with_sensei(user, user_text, confirm_action=None):
     applied = None
 
     if confirm_action:
-        applied = apply_confirmed_action(user, confirm_action)
+        with transaction.atomic():
+            applied = apply_confirmed_action(user, confirm_action)
 
     if not text and applied:
         reply = append_next_step_guidance(
@@ -446,9 +448,12 @@ def chat_with_sensei(user, user_text, confirm_action=None):
         guarded = prepare_chat_reply("ESCALATE", text, mode="signed_in")
         payload = faq_payload(guarded["reply"], reason="escalate")
     else:
+        # Global cache holds only deterministic FAQ facts. Signed-in
+        # model replies include personal stats and must not be shared.
         cached = get_cached_faq("signed_in", text)
-        if cached:
+        if cached and cached.get("reason") == "faq-facts":
             payload = dict(cached)
+            payload["proposed_actions"] = []
         else:
             faq_reply = None
             from .client import groq_api_key
@@ -457,6 +462,7 @@ def chat_with_sensei(user, user_text, confirm_action=None):
                 faq_reply = deterministic_faq_reply(text, mode="signed_in")
             if faq_reply:
                 payload = faq_payload(faq_reply, reason="faq-facts")
+                set_cached_faq("signed_in", text, payload)
             else:
                 history = redact_messages(
                     _history_messages(user, question=text)
@@ -483,24 +489,22 @@ def chat_with_sensei(user, user_text, confirm_action=None):
                     if guarded["escalate"]:
                         payload["reason"] = "escalate"
                         payload["proposed_actions"] = []
-            reply_text = (payload.get("reply") or "").lower()
-            if payload.get("reason") != "escalate" and "try again in a minute" not in reply_text:
-                set_cached_faq("signed_in", text, payload)
     # Chat must never smuggle a judgment verdict into a mutation.
     payload["judgment_verdict"] = None
-    SenseiMessage.objects.create(
-        user=user,
-        role=SenseiMessage.ROLE_USER,
-        content=text[:4000],
-    )
-    # Unlock from the stored user turn, never from the model reply.
-    evaluate_unlocks(user)
-    payload["reply"] = append_next_step_guidance(user, payload["reply"])
-    SenseiMessage.objects.create(
-        user=user,
-        role=SenseiMessage.ROLE_ASSISTANT,
-        content=payload["reply"],
-    )
+    with transaction.atomic():
+        SenseiMessage.objects.create(
+            user=user,
+            role=SenseiMessage.ROLE_USER,
+            content=text[:4000],
+        )
+        # Unlock from the stored user turn, never from the model reply.
+        evaluate_unlocks(user)
+        payload["reply"] = append_next_step_guidance(user, payload["reply"])
+        SenseiMessage.objects.create(
+            user=user,
+            role=SenseiMessage.ROLE_ASSISTANT,
+            content=payload["reply"],
+        )
     payload["turns_remaining"] = turns_remaining(user)
     payload["applied_action"] = applied
     payload["capped"] = False
@@ -525,20 +529,55 @@ def _owned_target(user, quest_id=None, goal_id=None):
     return quest, goal
 
 
-@transaction.atomic
+def _judgment_already_today(user, quest=None, goal=None):
+    """True when this quest or goal already received a judgment today."""
+
+    from datetime import datetime, time
+
+    start = timezone.make_aware(
+        datetime.combine(timezone.localdate(), time.min)
+    )
+    rows = GoalJudgment.objects.filter(user=user, created_at__gte=start)
+    if quest is not None:
+        rows = rows.filter(quest=quest)
+    elif goal is not None:
+        rows = rows.filter(goal=goal)
+    else:
+        return False
+    return rows.exists()
+
+
+def judge_reflection_limit():
+    """Maximum reflection characters sent to Groq."""
+
+    from django.conf import settings
+
+    raw = getattr(settings, "SENSEI_JUDGE_REFLECTION_MAX", 1500)
+    try:
+        return max(24, int(raw))
+    except (TypeError, ValueError):
+        return 1500
+
+
 def judge_target(user, reflection_text, quest_id=None, goal_id=None):
     """Judge a quest or goal reflection and apply deterministic outcomes.
 
     pass/partial award fixed points and XP. fail opens the Penalty
     Zone with a Recovery Quest. The LLM cannot set points_delta.
+    Rewards apply once per quest or goal per local day. Groq runs
+    outside the write transaction.
     """
 
     SenseiMessage.purge_expired()
     reflection = (reflection_text or "").strip()
     if len(reflection) < 3:
         raise SenseiValidationError("Reflection text is required.")
+    reflection = reflection[: judge_reflection_limit()]
 
     quest, goal = _owned_target(user, quest_id=quest_id, goal_id=goal_id)
+    if _judgment_already_today(user, quest=quest, goal=goal):
+        raise SenseiValidationError("This proof was already judged today.")
+
     target_label = quest.title if quest else goal.title
     prompt = (
         f"Judge this hunter's proof for '{target_label}'. "
@@ -564,32 +603,33 @@ def judge_target(user, reflection_text, quest_id=None, goal_id=None):
 
     rewards = JUDGMENT_REWARDS[verdict]
     restriction = None
-    if verdict in {GoalJudgment.VERDICT_PASS, GoalJudgment.VERDICT_PARTIAL}:
-        award_progress(user, points=rewards["points"], xp=rewards["xp"])
-    else:
-        restriction = activate_restriction(
-            user,
-            reason=payload["reason"] or "Judgment failed.",
-        )
+    with transaction.atomic():
+        if verdict in {GoalJudgment.VERDICT_PASS, GoalJudgment.VERDICT_PARTIAL}:
+            award_progress(user, points=rewards["points"], xp=rewards["xp"])
+        else:
+            restriction = activate_restriction(
+                user,
+                reason=payload["reason"] or "Judgment failed.",
+            )
 
-    judgment = GoalJudgment.objects.create(
-        user=user,
-        quest=quest,
-        goal=goal,
-        reflection_text=reflection[:4000],
-        verdict=verdict,
-        confidence=payload["confidence"],
-        points_delta=rewards["points"],
-        reason=payload["reason"],
-    )
-    evaluate_unlocks(user)
-    payload["reply"] = append_next_step_guidance(user, payload["reply"])
-    SenseiMessage.objects.create(
-        user=user,
-        role=SenseiMessage.ROLE_ASSISTANT,
-        content=payload["reply"],
-    )
-    profile = Profile.objects.get(user=user)
+        judgment = GoalJudgment.objects.create(
+            user=user,
+            quest=quest,
+            goal=goal,
+            reflection_text=reflection[:4000],
+            verdict=verdict,
+            confidence=payload["confidence"],
+            points_delta=rewards["points"],
+            reason=payload["reason"],
+        )
+        evaluate_unlocks(user)
+        payload["reply"] = append_next_step_guidance(user, payload["reply"])
+        SenseiMessage.objects.create(
+            user=user,
+            role=SenseiMessage.ROLE_ASSISTANT,
+            content=payload["reply"],
+        )
+        profile = Profile.objects.get(user=user)
     return {
         "judgment_id": judgment.id,
         "verdict": verdict,
@@ -653,13 +693,14 @@ def _call_goal_completion_model(user, prompt, report_text):
         raw = call_groq(
             _history_messages(user, question=prompt) + [{"role": "user", "content": prompt}],
             max_tokens=max(signed_in_max_tokens(), 400),
+            user=user,
+            kind="goal_report",
         )
         return parse_sensei_json(raw)
     except Exception:
         return None
 
 
-@transaction.atomic
 def judge_goal_completion(
     user,
     goal,
@@ -706,6 +747,7 @@ def judge_goal_completion(
     prompt = _goal_completion_prompt(
         goal, report_text, proof_meta, stats, flags, honesty
     )
+    # Network call stays outside the write transaction.
     payload = _call_goal_completion_model(user, prompt, report_text)
     used_fallback = False
     if payload is None or payload.get("judgment_verdict") not in ALLOWED_VERDICTS:
@@ -739,71 +781,77 @@ def judge_goal_completion(
     if verdict == GoalCompletionReport.VERDICT_PARTIAL and not missing:
         missing = "Name the specific result, with proof of what is done."
 
-    report = GoalCompletionReport(
-        user=user,
-        goal=goal,
-        text=report_text[:1500],
-        proof_url=proof_url[:200],
-        honesty_admitted=honesty,
-        flags=flags,
-        verdict=verdict,
-        reason=reason[:2000],
-        missing=missing[:500],
-        used_fallback=used_fallback,
-    )
-    if proof_image:
-        report.proof_image = proof_image
-    report.save()
-
     restriction = None
     audience = None
     points_delta = 0
     xp_delta = 0
     proof_bonus_xp = 0
 
+    with transaction.atomic():
+        report = GoalCompletionReport(
+            user=user,
+            goal=goal,
+            text=report_text[:1500],
+            proof_url=proof_url[:200],
+            honesty_admitted=honesty,
+            flags=flags,
+            verdict=verdict,
+            reason=reason[:2000],
+            missing=missing[:500],
+            used_fallback=used_fallback,
+        )
+        if proof_image:
+            report.proof_image = proof_image
+        report.save()
+
+        if verdict == GoalCompletionReport.VERDICT_PASS:
+            goal.is_completed = True
+            goal.is_active = False
+            goal.save(update_fields=["is_completed", "is_active"])
+            points_delta = 50
+            xp_delta = GOAL_COMPLETE_XP
+            if proof_present:
+                proof_bonus_xp = PROOF_BONUS_XP
+                xp_delta += proof_bonus_xp
+                report.proof_bonus_xp = proof_bonus_xp
+                report.save(update_fields=["proof_bonus_xp"])
+            award_progress(user, points=points_delta, xp=xp_delta)
+        elif verdict == GoalCompletionReport.VERDICT_PARTIAL:
+            xp_delta = PARTIAL_ATTEMPT_XP
+            award_progress(user, points=0, xp=xp_delta)
+        else:
+            # Count fails after this row is stored. A second fail in 7 days
+            # opens the Penalty Zone through the existing restriction path.
+            if recent_fail_count(goal) >= 2:
+                restriction = activate_restriction(
+                    user,
+                    reason=reason or "Second failed goal report within 7 days.",
+                )
+
+        GoalJudgment.objects.create(
+            user=user,
+            goal=goal,
+            reflection_text=report_text[:4000],
+            verdict=verdict,
+            confidence=payload.get("confidence") or 0.0,
+            points_delta=points_delta,
+            reason=reason[:2000],
+        )
+        evaluate_unlocks(user)
+        SenseiMessage.objects.create(
+            user=user,
+            role=SenseiMessage.ROLE_ASSISTANT,
+            content=(payload.get("reply") or reason)[:4000],
+        )
+        profile = Profile.objects.get(user=user)
+
+    # Thoth may call Groq; keep that network hop outside the write.
     if verdict == GoalCompletionReport.VERDICT_PASS:
-        goal.is_completed = True
-        goal.is_active = False
-        goal.save(update_fields=["is_completed", "is_active"])
-        points_delta = 50
-        xp_delta = GOAL_COMPLETE_XP
-        if proof_present:
-            proof_bonus_xp = PROOF_BONUS_XP
-            xp_delta += proof_bonus_xp
-            report.proof_bonus_xp = proof_bonus_xp
-            report.save(update_fields=["proof_bonus_xp"])
-        award_progress(user, points=points_delta, xp=xp_delta)
         from .thoth import grant_audience
 
         audience, _created = grant_audience(user, goal)
-    elif verdict == GoalCompletionReport.VERDICT_PARTIAL:
-        xp_delta = PARTIAL_ATTEMPT_XP
-        award_progress(user, points=0, xp=xp_delta)
-    else:
-        # Count fails after this row is stored. A second fail in 7 days
-        # opens the Penalty Zone through the existing restriction path.
-        if recent_fail_count(goal) >= 2:
-            restriction = activate_restriction(
-                user,
-                reason=reason or "Second failed goal report within 7 days.",
-            )
+        profile.refresh_from_db()
 
-    GoalJudgment.objects.create(
-        user=user,
-        goal=goal,
-        reflection_text=report_text[:4000],
-        verdict=verdict,
-        confidence=payload.get("confidence") or 0.0,
-        points_delta=points_delta,
-        reason=reason[:2000],
-    )
-    evaluate_unlocks(user)
-    SenseiMessage.objects.create(
-        user=user,
-        role=SenseiMessage.ROLE_ASSISTANT,
-        content=(payload.get("reply") or reason)[:4000],
-    )
-    profile = Profile.objects.get(user=user)
     return {
         "report_id": report.id,
         "verdict": verdict,

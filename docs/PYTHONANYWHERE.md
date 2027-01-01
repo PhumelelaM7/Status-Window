@@ -74,6 +74,13 @@ DJANGO_ALLOWED_HOSTS=statuswindow.pythonanywhere.com
 DJANGO_CSRF_TRUSTED_ORIGINS=https://statuswindow.pythonanywhere.com
 DB_ENGINE=sqlite
 DB_PATH=/home/statuswindow/Status-Window/db.sqlite3
+DJANGO_TRUSTED_PROXY=True
+DJANGO_SECURE_SSL_REDIRECT=True
+DJANGO_SECURE_HSTS_SECONDS=31536000
+DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS=False
+SENSEI_DAILY_GROQ_LIMIT=25
+SENSEI_GROQ_TOKENS_PER_MINUTE=7000
+SENSEI_ANON_GLOBAL_DAILY_LIMIT=200
 ```
 
 Save with Ctrl+O, Enter, Ctrl+X. The `.env` file is ignored by git. Never commit it.
@@ -84,6 +91,7 @@ Save with Ctrl+O, Enter, Ctrl+X. The `.env` file is ignored by git. Never commit
 cd ~/Status-Window
 python manage.py migrate
 python manage.py collectstatic --noinput
+python manage.py move_goal_proofs
 python manage.py createsuperuser   # skip if you will load your data in section 9
 ```
 
@@ -91,20 +99,25 @@ python manage.py createsuperuser   # skip if you will load your data in section 
 itself through WhiteNoise, so you do **not** need a Static files mapping for
 `/static/`.
 
-Uploaded goal-proof images are different. They live in `MEDIA_ROOT` (`media/`
-in the project folder) and are served at `MEDIA_URL` (`/media/`). WhiteNoise
-does not serve that folder. On the **Web** tab, add a Static files mapping:
+Goal-proof images are private. They live in `PRIVATE_MEDIA_ROOT`
+(`private_media/` in the project folder) and are streamed only to the owner
+through a login-required view. WhiteNoise does not serve that folder, and you
+must **not** add a public Static files mapping for proofs.
+
+On the **Web** tab, **remove** any existing Static files mapping:
 
 - URL: `/media/`
 - Directory: `/home/statuswindow/Status-Window/media/`
 
-Create the folder first if it is missing:
+Create the private folder if it is missing:
 
 ```bash
-mkdir -p /home/statuswindow/Status-Window/media
+mkdir -p /home/statuswindow/Status-Window/private_media
+python manage.py move_goal_proofs
 ```
 
-Without that mapping, proof images on a goal’s report history will 404.
+`move_goal_proofs` is safe to run more than once. Without it, older proof files
+left under `media/goal_proofs/` will 404 for their owners.
 
 ## 6. Create the web app (Web tab)
 
@@ -150,7 +163,8 @@ git pull
 pip install -r /tmp/req-server.txt   # only when requirements.txt changed
 python manage.py migrate
 python manage.py collectstatic --noinput
-mkdir -p media
+python manage.py move_goal_proofs
+mkdir -p private_media
 ```
 
 Then click **Reload** on the Web tab.
@@ -188,7 +202,7 @@ rm status_window_dump.json
 3. Delete `status_window_dump.json` from `C:\dev\status-window` on the laptop too.
 4. Log in at your site as `MostOddUser` with your usual password.
 
-`.gitignore` already blocks `status_window_dump*.json`, `*.sqlite3`, `.env` and `staticfiles/`.
+`.gitignore` already blocks `status_window_dump*.json`, `*.sqlite3`, `.env`, `staticfiles/`, `media/` and `private_media/`.
 
 ## 10. Test on your phone
 
@@ -239,15 +253,27 @@ All settings come from environment variables (see `.env.example`):
 | `DJANGO_DEBUG` | `True` only on your own computer | `False` |
 | `DJANGO_ALLOWED_HOSTS` | Comma-separated host names | empty |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | Comma-separated origins with `https://` | empty |
-| `DJANGO_SECURE_SSL_REDIRECT` | Redirect http to https in Django | `False` (use Force HTTPS in the Web tab) |
-| `DJANGO_SECURE_HSTS_SECONDS` | HSTS lifetime, only once HTTPS works | `0` |
+| `DJANGO_SECURE_SSL_REDIRECT` | Redirect http to https in Django | `True` when DEBUG is False |
+| `DJANGO_SECURE_HSTS_SECONDS` | HSTS lifetime | `31536000` when DEBUG is False |
+| `DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS` | Send HSTS to subdomains | `False` |
+| `DJANGO_SECURE_PROXY_SSL_HEADER` | Proxy header that means HTTPS | `HTTP_X_FORWARDED_PROTO,https` |
+| `DJANGO_TRUSTED_PROXY` | Trust `X-Real-IP` or the last `X-Forwarded-For` hop | `False` (set `True` on PythonAnywhere) |
 | `DJANGO_EMAIL_BACKEND` | Email backend | console (prints emails) |
 | `DB_ENGINE` | `mysql` or `sqlite` | `mysql` |
 | `DB_PATH` | SQLite file | `db.sqlite3` in the project folder |
+| `PRIVATE_MEDIA_ROOT` | Private folder for goal proof images | `private_media/` in the project folder |
 | `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | MySQL/MariaDB only | see `.env.example` |
 | `GROQ_API_KEY` | Groq Free key for Mitoshi Sensei. Empty uses the offline fallback | empty |
 | `GROQ_MODEL` | Groq chat model | `llama-3.3-70b-versatile` |
 | `SENSEI_DAILY_TURN_LIMIT` | Per-user Sensei chat turns per day | `15` |
+| `SENSEI_DAILY_GROQ_LIMIT` | Per-user Groq calls per day, all kinds | `25` |
+| `SENSEI_GROQ_TOKENS_PER_MINUTE` | Global estimated Groq tokens per minute | `7000` |
+| `SENSEI_ANON_GLOBAL_DAILY_LIMIT` | Site-wide anonymous AI turns per day | `200` |
+
+Client IP for anonymous caps and form rate limits uses `REMOTE_ADDR` unless
+`DJANGO_TRUSTED_PROXY=True`. On PythonAnywhere set that flag so the app uses
+`X-Real-IP` when present, otherwise the **last** `X-Forwarded-For` entry. The
+first `X-Forwarded-For` value can be spoofed and is never trusted.
 
 On your own computer, keep `DJANGO_DEBUG=True` (and a `DJANGO_SECRET_KEY`) in your local
 `.env`. With DEBUG on, secure cookies and the production checks are off, so local
