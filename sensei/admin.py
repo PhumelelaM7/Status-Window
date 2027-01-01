@@ -6,6 +6,7 @@ from .models import (
     MindTrainingCompletion,
     RestrictionState,
     SenseiMessage,
+    ThothAudience,
     UnlockState,
 )
 
@@ -15,3 +16,4 @@ admin.site.register(RestrictionState)
 admin.site.register(UnlockState)
 admin.site.register(AnonymousCounselTurn)
 admin.site.register(MindTrainingCompletion)
+admin.site.register(ThothAudience)

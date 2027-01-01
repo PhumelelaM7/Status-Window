@@ -41,6 +41,9 @@
                 · XP <strong>{{ profile.xp }}</strong>
             </p>
             <p class="sensei-turns">TURNS LEFT TODAY <strong>{{ turns_remaining }}</strong></p>
+            {% if unlocks.hall_of_thoth %}
+                <p class="sensei-hall-link"><a href="{% url 'thoth_hall' %}">View Hall of Thoth</a></p>
+            {% endif %}
         </div>
     </div>
 </div>

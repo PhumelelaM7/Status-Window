@@ -12,4 +12,11 @@ urlpatterns = [
     path("recover/", views.sensei_recover, name="sensei_recover"),
     path("mind/complete/", views.sensei_mind_complete, name="sensei_mind_complete"),
     path("mind/quest/", views.sensei_mind_quest, name="sensei_mind_quest"),
+    path("thoth/hall/", views.thoth_hall, name="thoth_hall"),
+    path("thoth/<int:audience_id>/", views.thoth_audience, name="thoth_audience"),
+    path(
+        "thoth/<int:audience_id>/accept/",
+        views.thoth_accept,
+        name="thoth_accept",
+    ),
 ]

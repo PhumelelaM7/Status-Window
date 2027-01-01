@@ -338,6 +338,9 @@ def _history_messages(user):
             f" PENALTY ZONE active tier {restriction.penalty_tier}. "
             f"Recovery Quest: {restriction.recovery_quest_title}."
         )
+    from .thoth import thoth_status_line
+
+    status_line += " " + thoth_status_line(user)
     history = []
     for row in SenseiMessage.sliding_window(user):
         if row.role in {SenseiMessage.ROLE_USER, SenseiMessage.ROLE_ASSISTANT}:

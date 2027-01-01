@@ -13,7 +13,13 @@
         <div>
             <p class="status-label">NAME</p>
             <p class="status-name">{{ display_name }}</p>
+            {% if hunter_title %}
+                <p class="status-title">{{ hunter_title }}</p>
+            {% endif %}
             <p class="status-handle">@{{ user.username }}</p>
+            {% if hall_of_thoth %}
+                <p class="status-hall-link"><a href="{% url 'thoth_hall' %}">View Hall of Thoth</a></p>
+            {% endif %}
         </div>
         <div class="status-streak">
             <p class="status-label">STREAK</p>

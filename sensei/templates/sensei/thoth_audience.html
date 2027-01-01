@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Audience with Thoth | Status Window{% endblock %}
+
+{% block body_class %}thoth-body{% endblock %}
+
+{% block content %}
+<div id="thoth-audience"
+     class="thoth-audience{% if play_entrance %} thoth-armed{% else %} thoth-revealed{% endif %}"
+     data-thoth-audience
+     data-play-entrance="{% if play_entrance %}1{% else %}0{% endif %}">
+    {% include "sensei/_thoth_glyphs.html" %}
+    <div class="thoth-dim" aria-hidden="true"></div>
+    <div class="intro-stage thoth-stage">
+        <div class="intro-strike thoth-strike" aria-hidden="true">
+            <span class="intro-strike-line thoth-strike-line"></span>
+            <span class="intro-strike-glyphs">
+                <svg class="intro-glyph"><use href="#glyph-ankh"/></svg>
+                <svg class="intro-glyph"><use href="#glyph-wadjet"/></svg>
+                <svg class="intro-glyph"><use href="#glyph-feather"/></svg>
+                <svg class="intro-glyph"><use href="#glyph-scarab"/></svg>
+                <svg class="intro-glyph"><use href="#glyph-water"/></svg>
+                <svg class="intro-glyph"><use href="#glyph-reed"/></svg>
+            </span>
+        </div>
+
+        <div class="intro-window thoth-window intro-chamfer">
+            <svg class="intro-frame-shape" viewBox="0 0 360 640" preserveAspectRatio="none" aria-hidden="true">
+                <polygon class="intro-frame-bloom thoth-frame-bloom" points="22,4 338,4 356,22 356,618 338,636 22,636 4,618 4,22" />
+                <polygon class="intro-frame-gold" points="22,4 338,4 356,22 356,618 338,636 22,636 4,618 4,22" />
+            </svg>
+            <div class="intro-bar intro-bar-top thoth-bar" aria-hidden="true">
+                <div class="intro-glyph-band intro-glyph-band-top">
+                    <svg class="intro-glyph"><use href="#glyph-reed"/></svg>
+                    <svg class="intro-glyph"><use href="#glyph-water"/></svg>
+                    <svg class="intro-glyph"><use href="#glyph-feather"/></svg>
+                    <svg class="intro-glyph"><use href="#glyph-ankh"/></svg>
+                </div>
+                <svg class="intro-winged-sun thoth-winged-sun" viewBox="0 0 92 28">
+                    <path d="M46 14 C34 14 20 8 6 13 C18 6 32 8 44 12" fill="none" stroke="currentColor" stroke-width="1.3"/>
+                    <path d="M46 14 C58 14 72 8 86 13 C74 6 60 8 48 12" fill="none" stroke="currentColor" stroke-width="1.3"/>
+                    <path d="M44 16 C30 19 16 18 6 22 C18 20 32 20 44 17" fill="none" stroke="currentColor" stroke-width="1.2"/>
+                    <path d="M48 16 C62 19 76 18 86 22 C74 20 60 20 48 17" fill="none" stroke="currentColor" stroke-width="1.2"/>
+                    <circle cx="46" cy="13" r="5.2" fill="none" stroke="currentColor" stroke-width="1.4"/>
+                    <circle cx="46" cy="13" r="2" fill="currentColor"/>
+                </svg>
+            </div>
+            <div class="intro-bar intro-bar-bottom thoth-bar" aria-hidden="true">
+                <div class="intro-glyph-band intro-glyph-band-bottom">
+                    <svg class="intro-glyph"><use href="#glyph-wadjet"/></svg>
+                    <svg class="intro-glyph"><use href="#glyph-scarab"/></svg>
+                    <svg class="intro-glyph"><use href="#glyph-water"/></svg>
+                    <svg class="intro-glyph"><use href="#glyph-ibis"/></svg>
+                </div>
+            </div>
+            <span class="intro-bracket intro-bracket-tl" aria-hidden="true"></span>
+            <span class="intro-bracket intro-bracket-tr" aria-hidden="true"></span>
+            <span class="intro-bracket intro-bracket-bl" aria-hidden="true"></span>
+            <span class="intro-bracket intro-bracket-br" aria-hidden="true"></span>
+            <span class="intro-rail intro-rail-left thoth-rail" aria-hidden="true"></span>
+            <span class="intro-rail intro-rail-right thoth-rail" aria-hidden="true"></span>
+
+            <div class="intro-inner thoth-inner">
+                <div class="intro-scanlines" aria-hidden="true"></div>
+                <div class="intro-glyph-band intro-glyph-band-left thoth-glyphs" aria-hidden="true">
+                    <svg class="intro-glyph"><use href="#glyph-ankh"/></svg>
+                    <svg class="intro-glyph"><use href="#glyph-wadjet"/></svg>
+                    <svg class="intro-glyph"><use href="#glyph-ibis"/></svg>
+                    <svg class="intro-glyph"><use href="#glyph-feather"/></svg>
+                    <svg class="intro-glyph"><use href="#glyph-scarab"/></svg>
+                    <svg class="intro-glyph"><use href="#glyph-reed"/></svg>
+                    <svg class="intro-glyph"><use href="#glyph-water"/></svg>
+                    <svg class="intro-glyph"><use href="#glyph-ankh"/></svg>
+                    <svg class="intro-glyph"><use href="#glyph-feather"/></svg>
+                    <svg class="intro-glyph"><use href="#glyph-ibis"/></svg>
+                </div>
+                <div class="intro-glyph-band intro-glyph-band-right thoth-glyphs" aria-hidden="true">
+                    <svg class="intro-glyph"><use href="#glyph-feather"/></svg>
+                    <svg class="intro-glyph"><use href="#glyph-scarab"/></svg>
+                    <svg class="intro-glyph"><use href="#glyph-reed"/></svg>
+                    <svg class="intro-glyph"><use href="#glyph-water"/></svg>
+                    <svg class="intro-glyph"><use href="#glyph-ankh"/></svg>
+                    <svg class="intro-glyph"><use href="#glyph-wadjet"/></svg>
+                    <svg class="intro-glyph"><use href="#glyph-ibis"/></svg>
+                    <svg class="intro-glyph"><use href="#glyph-feather"/></svg>
+                    <svg class="intro-glyph"><use href="#glyph-reed"/></svg>
+                    <svg class="intro-glyph"><use href="#glyph-scarab"/></svg>
+                </div>
+
+                <div class="intro-header-row thoth-header-row">
+                    <header class="intro-header thoth-header">
+                        <svg class="thoth-ankh" aria-hidden="true"><use href="#glyph-ankh"/></svg>
+                        <span class="intro-label thoth-label">[ AUDIENCE WITH THOTH ]</span>
+                    </header>
+                </div>
+
+                <div class="thoth-portrait-wrap" data-thoth-step="portrait">
+                    <div class="thoth-halo" aria-hidden="true"></div>
+                    <img class="thoth-portrait"
+                         src="{% static 'img/thoth-portrait.jpg' %}"
+                         srcset="{% static 'img/thoth-portrait-160.jpg' %} 160w, {% static 'img/thoth-portrait.jpg' %} 512w"
+                         sizes="160px"
+                         width="160"
+                         height="160"
+                         alt="Thoth, ibis-headed master of the scales">
+                </div>
+
+                <p class="thoth-handoff" data-thoth-step="handoff">
+                    Mitoshi: "{{ mitoshi_handoff }}"
+                </p>
+
+                <section class="thoth-verdict" data-thoth-step="verdict">
+                    <p class="thoth-verdict-name">THOTH</p>
+                    <p class="thoth-verdict-text">{{ audience.verdict }}</p>
+                </section>
+
+                <section class="thoth-decree" data-thoth-step="decree">
+                    <p class="thoth-goal-row" data-decree-row>
+                        <span class="thoth-goal-check" aria-hidden="true">✓</span>
+                        Goal: {{ audience.goal_title }}
+                    </p>
+                    <p class="thoth-decree-kicker">[ DECREE ]</p>
+                    <p class="thoth-decree-row" data-decree-row>
+                        <span class="thoth-decree-icon" aria-hidden="true">♛</span>
+                        Title granted: {{ audience.title_granted }}
+                    </p>
+                    <p class="thoth-decree-row" data-decree-row>
+                        <span class="thoth-decree-icon" aria-hidden="true">◆</span>
+                        {{ audience.xp_line }}
+                    </p>
+                    <p class="thoth-decree-row" data-decree-row>
+                        <span class="thoth-decree-icon" aria-hidden="true">⬡</span>
+                        {{ audience.rank_line }}
+                    </p>
+                </section>
+
+                <form method="post"
+                      action="{% url 'thoth_accept' audience.id %}"
+                      class="thoth-accept-form"
+                      data-thoth-step="accept">
+                    {% csrf_token %}
+                    <button type="submit" class="thoth-accept">[ ACCEPT THE DECREE ]</button>
+                </form>
+                <p class="thoth-hall-link" data-thoth-step="hall">
+                    <a href="{% url 'thoth_hall' %}">View Hall of Thoth</a>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+<noscript>
+    <style>
+        .thoth-audience.thoth-armed .thoth-window,
+        .thoth-audience.thoth-armed .thoth-inner,
+        .thoth-audience.thoth-armed [data-thoth-step],
+        .thoth-audience.thoth-armed [data-decree-row] {
+            opacity: 1 !important;
+            transform: none !important;
+            visibility: visible !important;
+        }
+    </style>
+</noscript>
+{% endblock %}

@@ -33,6 +33,7 @@ def feature_unlocks(request):
             "extras": False,
             "status_basics": False,
             "sensei": False,
+            "hall_of_thoth": False,
         },
         "unlock_progress": None,
         "unlock_notices": [],

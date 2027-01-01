@@ -3072,3 +3072,435 @@ select {
     45% { color: var(--sw-intro-gold); filter: drop-shadow(0 0 5px var(--sw-intro-gold-glow)); }
     100% { color: #ffe7a8; filter: drop-shadow(0 0 6px var(--sw-intro-gold-glow)); }
 }
+
+/* ===== Audience with Thoth ===== */
+
+.thoth-body {
+    background: #050814;
+}
+
+.thoth-body .app-shell {
+    padding: 0;
+    min-height: 100vh;
+}
+
+.thoth-body .account-bar,
+.thoth-body .bottom-nav,
+.thoth-body .penalty-banner,
+.thoth-body .return-notice,
+.thoth-body .unlock-notice {
+    display: none;
+}
+
+.thoth-audience {
+    position: relative;
+    min-height: 100vh;
+    overflow: hidden;
+    background:
+        radial-gradient(ellipse 78% 62% at 50% 40%, #1a1408 0%, #070b16 52%, #02040c 100%);
+    color: #f6e7c1;
+}
+
+.thoth-dim {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 4;
+}
+
+.thoth-audience.thoth-dimmed .thoth-dim {
+    opacity: 1;
+    transition: opacity 0.35s linear;
+}
+
+.thoth-stage {
+    padding: 36px 12px 28px;
+}
+
+.thoth-window {
+    width: min(94vw, 380px);
+    min-height: min(86vh, 680px);
+}
+
+.thoth-frame-bloom {
+    stroke: #F2B33D;
+    filter:
+        drop-shadow(0 0 12px rgba(242, 179, 61, 0.85))
+        drop-shadow(0 0 28px rgba(242, 179, 61, 0.45));
+}
+
+.thoth-bar {
+    background: linear-gradient(90deg, #8a6114, #F2B33D 18%, #ffe7a8 50%, #F2B33D 82%, #8a6114);
+    box-shadow:
+        0 0 12px rgba(242, 179, 61, 0.8),
+        0 0 28px rgba(242, 179, 61, 0.4);
+}
+
+.thoth-winged-sun {
+    width: 92px;
+    height: 28px;
+    margin-left: -46px;
+    top: -20px;
+}
+
+.thoth-rail {
+    background: linear-gradient(180deg, transparent, #F2B33D 12%, #F2B33D 88%, transparent);
+    box-shadow: 0 0 10px rgba(242, 179, 61, 0.7);
+}
+
+.thoth-inner {
+    min-height: min(80vh, 640px);
+    padding: 22px 22px 16px;
+    background: rgba(10, 14, 28, 0.82);
+    border-color: rgba(242, 179, 61, 0.55);
+}
+
+.thoth-glyphs {
+    color: rgba(242, 179, 61, 0.72);
+}
+
+.thoth-header {
+    border-color: rgba(242, 179, 61, 0.9);
+    box-shadow: 0 0 10px rgba(242, 179, 61, 0.28);
+}
+
+.thoth-ankh {
+    width: 12px;
+    height: 16px;
+    color: #F2B33D;
+    filter: drop-shadow(0 0 6px rgba(242, 179, 61, 0.8));
+}
+
+.thoth-label {
+    letter-spacing: 0.16em;
+    color: #ffe7a8;
+    text-shadow: 0 0 8px rgba(242, 179, 61, 0.45);
+}
+
+.thoth-portrait-wrap {
+    position: relative;
+    width: 148px;
+    height: 148px;
+    margin: 14px auto 10px;
+}
+
+.thoth-halo {
+    position: absolute;
+    inset: -8px;
+    border-radius: 50%;
+    border: 2px solid #F2B33D;
+    box-shadow:
+        0 0 16px rgba(242, 179, 61, 0.75),
+        0 0 32px rgba(242, 179, 61, 0.35);
+}
+
+.thoth-audience.thoth-halo-pulse .thoth-halo {
+    animation: thoth-halo-pulse 2.8s ease-in-out infinite;
+}
+
+.thoth-portrait {
+    position: relative;
+    z-index: 1;
+    width: 148px;
+    height: 148px;
+    object-fit: cover;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 231, 168, 0.85);
+}
+
+.thoth-handoff {
+    margin: 8px 8px 12px;
+    text-align: center;
+    font-style: italic;
+    color: #7aa8b8;
+    font-size: 0.98rem;
+    line-height: 1.4;
+}
+
+.thoth-verdict,
+.thoth-decree {
+    margin: 0 4px 12px;
+    padding: 12px 12px 10px;
+    border: 1px solid rgba(242, 179, 61, 0.7);
+    clip-path: polygon(
+        10px 0,
+        calc(100% - 10px) 0,
+        100% 10px,
+        100% calc(100% - 10px),
+        calc(100% - 10px) 100%,
+        10px 100%,
+        0 calc(100% - 10px),
+        0 10px
+    );
+    background: rgba(8, 12, 24, 0.72);
+}
+
+.thoth-verdict-name,
+.thoth-decree-kicker {
+    margin: 0 0 8px;
+    text-align: center;
+    font-family: var(--font-display);
+    font-size: 0.72rem;
+    letter-spacing: 0.22em;
+    color: #F2B33D;
+}
+
+.thoth-verdict-text {
+    margin: 0;
+    text-align: center;
+    color: #f4f7fb;
+    line-height: 1.45;
+}
+
+.thoth-goal-row,
+.thoth-decree-row {
+    margin: 0 0 8px;
+    color: #f4f7fb;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.thoth-goal-check {
+    color: #F2B33D;
+    font-weight: 700;
+}
+
+.thoth-decree-icon {
+    color: #F2B33D;
+    width: 1.1em;
+}
+
+.thoth-decree-row.thoth-flash,
+.thoth-goal-row.thoth-flash {
+    animation: thoth-row-flash 0.45s ease-out;
+}
+
+.thoth-accept-form {
+    margin: 8px 4px 6px;
+}
+
+.thoth-accept,
+.thoth-accept:hover,
+.thoth-accept:focus,
+.thoth-accept:active {
+    width: 100%;
+    min-height: 48px;
+    border: 1px solid #ffe7a8;
+    background: linear-gradient(180deg, #f6d27a, #d4a017);
+    color: #1a1204;
+    font-family: var(--font-display);
+    font-size: 0.78rem;
+    letter-spacing: 0.12em;
+    cursor: pointer;
+    box-shadow: 0 0 16px rgba(242, 179, 61, 0.45);
+    clip-path: polygon(
+        12px 0,
+        calc(100% - 12px) 0,
+        100% 12px,
+        100% calc(100% - 12px),
+        calc(100% - 12px) 100%,
+        12px 100%,
+        0 calc(100% - 12px),
+        0 12px
+    );
+}
+
+.thoth-hall-link {
+    margin: 8px 0 0;
+    text-align: center;
+}
+
+.thoth-hall-link a,
+.status-hall-link a,
+.sensei-hall-link a {
+    color: #c9d7e8;
+    text-decoration: underline;
+}
+
+.status-title {
+    margin: 4px 0 0;
+    color: var(--gold);
+    font-family: var(--font-display);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+}
+
+.status-hall-link,
+.sensei-hall-link {
+    margin: 6px 0 0;
+}
+
+.thoth-hall-hero {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.thoth-hall-hero img {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    border: 2px solid var(--gold);
+    object-fit: cover;
+}
+
+.thoth-hall-row {
+    display: block;
+    margin: 0 0 12px;
+    padding: 12px 14px;
+    border: 1px solid rgba(242, 179, 61, 0.45);
+    background: rgba(10, 16, 32, 0.8);
+    color: inherit;
+    text-decoration: none;
+}
+
+.thoth-hall-row h2 {
+    font-size: 0.95rem;
+    color: #ffe7a8;
+    margin: 4px 0;
+}
+
+.thoth-hall-date,
+.thoth-hall-meta,
+.thoth-hall-snippet {
+    margin: 0;
+    color: var(--muted);
+}
+
+.thoth-hall-title {
+    margin: 0;
+    color: var(--gold);
+}
+
+.thoth-audience.thoth-armed .thoth-window,
+.thoth-audience.thoth-armed .thoth-inner,
+.thoth-audience.thoth-armed .intro-frame-shape,
+.thoth-audience.thoth-armed .intro-bar,
+.thoth-audience.thoth-armed .intro-bracket,
+.thoth-audience.thoth-armed .intro-winged-sun,
+.thoth-audience.thoth-armed .intro-glyph-band,
+.thoth-audience.thoth-armed .intro-rail {
+    opacity: 0;
+}
+
+.thoth-audience.thoth-armed .thoth-window {
+    transform: scaleY(0.02);
+}
+
+.thoth-audience [data-thoth-step],
+.thoth-audience [data-decree-row] {
+    opacity: 0;
+}
+
+.thoth-audience.thoth-revealed [data-thoth-step],
+.thoth-audience.thoth-revealed [data-decree-row] {
+    opacity: 1;
+}
+
+.thoth-audience.thoth-phase-strike .thoth-strike {
+    opacity: 1;
+    transform: scaleX(1);
+    transition: transform 0.16s ease-out, opacity 0.08s linear;
+}
+
+.thoth-audience.thoth-phase-open .thoth-window,
+.thoth-audience.thoth-phase-ready .thoth-window,
+.thoth-audience.thoth-revealed .thoth-window {
+    opacity: 1;
+    transform: scaleY(1);
+    transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.08s linear;
+}
+
+.thoth-audience.thoth-phase-open .thoth-inner,
+.thoth-audience.thoth-phase-open .intro-frame-shape,
+.thoth-audience.thoth-phase-open .intro-bar,
+.thoth-audience.thoth-phase-open .intro-bracket,
+.thoth-audience.thoth-phase-open .intro-winged-sun,
+.thoth-audience.thoth-phase-open .intro-glyph-band,
+.thoth-audience.thoth-phase-open .intro-rail,
+.thoth-audience.thoth-phase-ready .thoth-inner,
+.thoth-audience.thoth-phase-ready .intro-frame-shape,
+.thoth-audience.thoth-phase-ready .intro-bar,
+.thoth-audience.thoth-phase-ready .intro-bracket,
+.thoth-audience.thoth-phase-ready .intro-winged-sun,
+.thoth-audience.thoth-phase-ready .intro-glyph-band,
+.thoth-audience.thoth-phase-ready .intro-rail,
+.thoth-audience.thoth-revealed .thoth-inner,
+.thoth-audience.thoth-revealed .intro-frame-shape,
+.thoth-audience.thoth-revealed .intro-bar,
+.thoth-audience.thoth-revealed .intro-bracket,
+.thoth-audience.thoth-revealed .intro-winged-sun,
+.thoth-audience.thoth-revealed .intro-glyph-band,
+.thoth-audience.thoth-revealed .intro-rail {
+    opacity: 1;
+}
+
+.thoth-audience.thoth-show-handoff [data-thoth-step="handoff"],
+.thoth-audience.thoth-show-portrait [data-thoth-step="portrait"],
+.thoth-audience.thoth-show-verdict [data-thoth-step="verdict"],
+.thoth-audience.thoth-show-decree [data-thoth-step="decree"],
+.thoth-audience.thoth-show-accept [data-thoth-step="accept"],
+.thoth-audience.thoth-show-accept [data-thoth-step="hall"],
+.thoth-audience [data-decree-row].thoth-row-in {
+    opacity: 1;
+    transition: opacity 0.35s linear;
+}
+
+.thoth-strike-line {
+    background: linear-gradient(90deg, #8a6114 0%, #F2B33D 48%, #8a6114 100%);
+    box-shadow:
+        0 0 12px #F2B33D,
+        0 0 28px rgba(242, 179, 61, 0.55);
+}
+
+@keyframes thoth-halo-pulse {
+    0%, 100% {
+        box-shadow:
+            0 0 12px rgba(242, 179, 61, 0.55),
+            0 0 24px rgba(242, 179, 61, 0.28);
+        transform: scale(1);
+    }
+    50% {
+        box-shadow:
+            0 0 22px rgba(242, 179, 61, 0.95),
+            0 0 40px rgba(242, 179, 61, 0.5);
+        transform: scale(1.04);
+    }
+}
+
+@keyframes thoth-row-flash {
+    0% { background: rgba(242, 179, 61, 0.38); }
+    100% { background: transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .thoth-audience.thoth-armed .thoth-window,
+    .thoth-audience.thoth-armed .thoth-inner,
+    .thoth-audience.thoth-armed .intro-frame-shape,
+    .thoth-audience.thoth-armed .intro-bar,
+    .thoth-audience.thoth-armed .intro-bracket,
+    .thoth-audience.thoth-armed .intro-winged-sun,
+    .thoth-audience.thoth-armed .intro-glyph-band,
+    .thoth-audience.thoth-armed .intro-rail,
+    .thoth-audience [data-thoth-step],
+    .thoth-audience [data-decree-row] {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+    }
+
+    .thoth-audience.thoth-halo-pulse .thoth-halo,
+    .thoth-decree-row.thoth-flash,
+    .thoth-goal-row.thoth-flash {
+        animation: none !important;
+    }
+
+    .thoth-dim,
+    .thoth-strike {
+        opacity: 0 !important;
+        transition: none !important;
+    }
+}
