@@ -101,6 +101,11 @@ class Profile(models.Model):
     # Empty means no weekly rest days.
     rest_days = models.JSONField(default=list, blank=True)
 
+    # Signup consent for Terms, Privacy, and health-related workout data.
+    # Existing accounts created before this field stay null until they agree.
+    terms_consent_at = models.DateTimeField(blank=True, null=True)
+    terms_consent_version = models.CharField(max_length=32, blank=True)
+
     def rest_weekday_set(self):
         """Return this hunter's rest weekdays as a set of ints."""
 

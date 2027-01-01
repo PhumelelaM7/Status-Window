@@ -121,6 +121,15 @@
     {{ form.errors }}
 {% endif %}
 
+<form method="post" class="display-name-form">
+    {% csrf_token %}
+    <input type="hidden" name="save_email" value="1">
+    <label for="{{ email_form.email.id_for_label }}">EMAIL</label>
+    {{ email_form.email }}
+    {{ email_form.email.errors }}
+    <button type="submit">SAVE EMAIL</button>
+</form>
+
 <form method="post" class="display-name-form rest-days-form">
     {% csrf_token %}
     <input type="hidden" name="save_rest_days" value="1">
@@ -138,6 +147,12 @@
 </form>
 <p class="auth-switch">
     <a href="{% url 'sensei_onboarding' %}">[ REDO MITOSHI INTAKE ]</a>
+</p>
+<p class="auth-switch">
+    <a href="{% url 'export_account' %}">[ DOWNLOAD MY DATA ]</a>
+</p>
+<p class="auth-switch">
+    <a href="{% url 'delete_account' %}">[ DELETE MY ACCOUNT ]</a>
 </p>
 {% if rest_form.errors %}
     {{ rest_form.errors }}

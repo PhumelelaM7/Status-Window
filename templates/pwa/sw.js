@@ -30,25 +30,32 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+function isHtmlResponse(response) {
+  const type = (response && response.headers && response.headers.get("content-type")) || "";
+  return type.indexOf("text/html") !== -1;
+}
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") {
-    return; // never touch POSTs (logins, quest actions)
+    return; // never touch POSTs (logins, signup, quest actions)
   }
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) {
     return;
   }
 
-  // Page loads: network first. Never stored. Offline page if the network fails.
+  // Page loads: network first, never stored. HTML with forms must stay fresh
+  // so the CSRF cookie and token stay in step. Offline page if the network fails.
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(() => caches.match(OFFLINE_URL))
+      fetch(request, { cache: "no-store" }).catch(() => caches.match(OFFLINE_URL))
     );
     return;
   }
 
   // Static files: cache first, fill the cache on the first request.
+  // Never store HTML, even if a form page is requested as a subresource.
   if (url.pathname.startsWith(STATIC_PREFIX)) {
     event.respondWith(
       caches.match(request).then((cached) => {
@@ -56,7 +63,7 @@ self.addEventListener("fetch", (event) => {
           return cached;
         }
         return fetch(request).then((response) => {
-          if (response.ok) {
+          if (response.ok && !isHtmlResponse(response)) {
             const copy = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           }
@@ -64,6 +71,7 @@ self.addEventListener("fetch", (event) => {
         });
       })
     );
+    return;
   }
-  // Everything else (JSON endpoints, etc.) goes straight to the network.
+  // Everything else (JSON endpoints, HTML fragments) goes straight to the network.
 });

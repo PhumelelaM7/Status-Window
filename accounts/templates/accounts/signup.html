@@ -50,6 +50,16 @@
             {{ form.password2 }}
             {{ form.password2.errors }}
 
+            <label class="signup-consent" for="{{ form.consent.id_for_label }}">
+                {{ form.consent }}
+                <span>
+                    I agree to the Terms and Privacy Policy and consent to processing of my health-related workout data
+                    (<a href="{% url 'terms' %}">Terms</a>,
+                    <a href="{% url 'privacy' %}">Privacy Policy</a>)
+                </span>
+            </label>
+            {{ form.consent.errors }}
+
             <button type="submit" class="btn-block">SIGN UP</button>
         </form>
     </div>

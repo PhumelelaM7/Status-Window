@@ -48,6 +48,8 @@ class ServiceWorkerTests(TestCase):
         self.assertIn('/offline/', body)
         self.assertIn('/static/css/style.css', body)
         self.assertIn('request.method !== "GET"', body)
+        self.assertIn('cache: "no-store"', body)
+        self.assertIn("isHtmlResponse", body)
 
     def test_offline_page_is_public_and_has_no_user_data(self):
         User.objects.create_user('secretname', password='pw12345!x')

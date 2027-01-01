@@ -1,4 +1,4 @@
-"""Rate-limit POSTs to login, signup, reset, support, and waitlist."""
+"""Rate-limit POSTs and keep HTML form pages out of caches."""
 
 from django.shortcuts import render
 
@@ -23,6 +23,8 @@ SIGNUP_PATHS = {"/accounts/signup/"}
 RESET_PATHS = {"/accounts/password_reset/"}
 SUPPORT_PATHS = {"/sensei/support/submit/"}
 WAITLIST_PATHS = {"/sensei/waitlist/submit/"}
+
+HTML_NO_STORE = "no-cache, no-store, must-revalidate, private"
 
 
 def _limited_response(request):
@@ -94,3 +96,24 @@ class RateLimitMiddleware:
             return None
 
         return None
+
+
+class HtmlNoStoreMiddleware:
+    """Stop browsers from storing HTML pages that contain CSRF forms.
+
+    Django's LoginView already sends never-cache headers. The custom
+    signup view did not, so a cached signup page could keep a stale
+    CSRF token after the cookie rotated.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        content_type = response.get("Content-Type", "")
+        if content_type.startswith("text/html"):
+            response["Cache-Control"] = HTML_NO_STORE
+            response["Pragma"] = "no-cache"
+            response["Expires"] = "0"
+        return response
