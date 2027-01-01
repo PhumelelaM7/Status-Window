@@ -28,4 +28,6 @@ urlpatterns = [
     path("onboarding/skip/", views.onboarding_skip, name="sensei_onboarding_skip"),
     path("onboarding/accept/", views.onboarding_accept, name="sensei_onboarding_accept"),
     path("onboarding/adjust/", views.onboarding_adjust, name="sensei_onboarding_adjust"),
+    path("reckoning/answer/", views.reckoning_answer, name="sensei_reckoning_answer"),
+    path("reckoning/submit/", views.reckoning_submit, name="sensei_reckoning_submit"),
 ]

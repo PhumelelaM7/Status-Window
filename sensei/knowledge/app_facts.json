@@ -1,5 +1,5 @@
 {
-  "version": "app-facts-v1",
+  "version": "app-facts-v2",
   "locked": true,
   "app_name": "Status Window",
   "what_it_is": "The Status Window is a cultivation mechanism you can use to help increase your consistency in all things.",
@@ -16,6 +16,9 @@
     "goal": "A passed goal completion report awards 50 points and 50 XP.",
     "judgment": "A pass judgment awards 20 points and 25 XP. A partial judgment awards 10 points and 10 XP. A fail awards nothing.",
     "mind_training": "Finishing today's Mind Training drill awards 5 points and 5 XP, once per local day.",
+    "one_more": "Marking an accepted One More set done awards +10 XP, once per workout quest.",
+    "reckoning": "Submitting The Reckoning awards +15 XP, once per ISO week. Honest misses still earn the XP.",
+    "hard_thing_first": "Completing a workout quest before 12:00 local time on its scheduled day awards a +5 XP Hard thing first bonus, once per day.",
     "penalty_freeze": "While the Penalty Zone locks rank progress, points can still move, but XP, level, and rank stay frozen."
   },
   "quests_and_tiers": {
@@ -69,7 +72,17 @@
   },
   "morning_briefing": {
     "what": "Once per local calendar day, signed-in hunters see a morning briefing with today's workout, streak, and a short focus line.",
-    "cache": "The focus line is generated once and cached for that day. A reload does not ask Groq again."
+    "cache": "The focus line is generated once and cached for that day. A reload does not ask Groq again.",
+    "remember": "If yesterday had a missed workout, the Penalty Zone is active, or the training streak is 0 after being 3 or more, the briefing adds a REMEMBER line from a past PASS report with proof, or a completed-workout count when no proof exists."
+  },
+  "toughness_ethic": {
+    "voice": "Mitoshi is direct and demanding about excuses, with short sentences and no coddling. He always respects pain signals and rest days, praises honesty, and never shames.",
+    "pain": "Pain, numbness, or tingling means stop. Each exercise row has a Pain flag. Flagged exercises are skipped. Pain flags never open the Penalty Zone.",
+    "rest": "Rest days stay free. One More is not offered on a rest day.",
+    "one_more": "After every exercise on a workout quest is ticked, the quest detail may offer an optional One More card. Accepting adds one extra set to a chosen exercise. Mobility and cardio-walk exercises are excluded. One More is not offered if any exercise was pain-flagged that day. Declining has no effect.",
+    "reckoning": "From Sunday local time, the Sensei page shows The Reckoning: three questions, one at a time, each needing at least 20 characters. Mitoshi gives one short response. Past reckonings sit in a collapsible list.",
+    "hard_thing_first": "The workout quest detail shows a Hard thing first hint before noon local time. The +5 XP bonus applies only before 12:00 on the scheduled day, once per day.",
+    "opt_in": "Extra toughness is always opt-in and never triggers a penalty. Honesty is never punished harder than a lie caught."
   },
   "install_as_app": {
     "pwa": "Status Window is an installable web app. Browsers allow the install on HTTPS or on localhost.",

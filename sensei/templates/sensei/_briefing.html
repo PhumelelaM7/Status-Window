@@ -89,6 +89,16 @@
             {% endif %}
         </div>
 
+        {% if briefing.remember %}
+            <div class="briefing-block briefing-remember">
+                <p class="briefing-kicker">{{ briefing.remember.kicker }}</p>
+                <p class="mitoshi-line">{{ briefing.remember.line }}</p>
+                {% if briefing.remember.snippet %}
+                    <p class="briefing-copy briefing-remember-snippet">{{ briefing.remember.snippet }}</p>
+                {% endif %}
+            </div>
+        {% endif %}
+
         <div class="briefing-block">
             <p class="briefing-kicker">FOCUS</p>
             <p class="mitoshi-line briefing-focus">

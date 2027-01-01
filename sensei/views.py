@@ -52,6 +52,8 @@ from .onboarding import (
     save_answer,
     skip_intake,
 )
+from .reckoning import hud_context as reckoning_hud_context
+from .reckoning import record_answer, submit_reckoning
 
 
 def _wants_json(request):
@@ -155,6 +157,7 @@ def sensei_hud(request):
             "cultivation_line": CULTIVATION_LINE,
             **mind_training_context(request.user),
             **intake_context(request.user),
+            **reckoning_hud_context(request.user, request.session),
         },
     )
 
@@ -533,4 +536,31 @@ def onboarding_redo(request):
     """Reset intake from settings so the hunter can answer again."""
 
     redo_intake(request.user)
+    return redirect("sensei_hud")
+
+
+@login_required
+@require_POST
+def reckoning_answer(request):
+    """Store one Reckoning answer. Questions appear one at a time."""
+
+    ok, error = record_answer(request.session, request.POST.get("answer") or "")
+    if not ok:
+        messages.error(request, error)
+    return redirect("sensei_hud")
+
+
+@login_required
+@require_POST
+def reckoning_submit(request):
+    """Close the week, award XP once, and keep honest misses unpunished."""
+
+    row, error = submit_reckoning(request.user, request.session)
+    if error:
+        messages.error(request, error)
+    elif row is not None:
+        messages.success(
+            request,
+            f"[ THE RECKONING ] {row.mitoshi_reply} +{row.xp_awarded} XP.",
+        )
     return redirect("sensei_hud")

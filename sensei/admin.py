@@ -12,6 +12,7 @@ from .models import (
     ThothAudience,
     UnlockState,
     WaitlistSignup,
+    WeeklyReckoning,
 )
 
 admin.site.register(SenseiMessage)
@@ -25,3 +26,4 @@ admin.site.register(MorningBriefing)
 admin.site.register(OnboardingProfile)
 admin.site.register(SupportTicket)
 admin.site.register(WaitlistSignup)
+admin.site.register(WeeklyReckoning)

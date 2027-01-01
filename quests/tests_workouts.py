@@ -170,7 +170,12 @@ class WorkoutQuestFlowTests(TestCase):
                 self.client.post(
                     reverse("toggle_quest_exercise", args=[quest.id, item.id])
                 )
-        done = self.client.post(reverse("toggle_quest_complete", args=[quest.id]))
+        afternoon = timezone.make_aware(
+            datetime.combine(timezone.localdate(), time(13, 0)),
+            timezone.get_current_timezone(),
+        )
+        with patch("django.utils.timezone.now", return_value=afternoon):
+            done = self.client.post(reverse("toggle_quest_complete", args=[quest.id]))
         quest.refresh_from_db()
         self.assertTrue(quest.is_completed)
         self.assertRedirects(

@@ -65,6 +65,7 @@ def facts_for_mode(mode):
         "mind_training",
         "unlock_ladder",
         "morning_briefing",
+        "toughness_ethic",
         "install_as_app",
         "outside_facts",
         "creator",

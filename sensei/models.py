@@ -447,6 +447,43 @@ class WaitlistSignup(models.Model):
         return f"{self.first_name} <{self.email}>"
 
 
+class WeeklyReckoning(models.Model):
+    """One weekly reflection per hunter per ISO week of the opening Sunday.
+
+    The card opens on Sunday local time and stays available through
+    the following Saturday. Honest misses still earn the XP.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="weekly_reckonings",
+    )
+    iso_year = models.PositiveIntegerField()
+    iso_week = models.PositiveSmallIntegerField()
+    week_start = models.DateField()
+    excuses_text = models.TextField()
+    avoided_text = models.TextField()
+    differently_text = models.TextField()
+    mitoshi_reply = models.TextField()
+    used_fallback = models.BooleanField(default=False)
+    honesty_acknowledged = models.BooleanField(default=False)
+    xp_awarded = models.IntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-week_start", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "iso_year", "iso_week"],
+                name="unique_weekly_reckoning_per_iso_week",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.user} reckoning {self.iso_year}-W{self.iso_week:02d}"
+
+
 class AnonymousCounselTurn(models.Model):
     """One logged-out Mitoshi message, used only for IP daily caps.
 

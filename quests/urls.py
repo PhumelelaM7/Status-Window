@@ -35,6 +35,26 @@ urlpatterns = [
         views.toggle_quest_exercise,
         name="toggle_quest_exercise",
     ),
+    path(
+        "quest/<int:quest_id>/exercise/<int:item_id>/pain/",
+        views.toggle_exercise_pain,
+        name="toggle_exercise_pain",
+    ),
+    path(
+        "quest/<int:quest_id>/one-more/accept/",
+        views.accept_one_more_set,
+        name="accept_one_more_set",
+    ),
+    path(
+        "quest/<int:quest_id>/one-more/decline/",
+        views.decline_one_more_set,
+        name="decline_one_more_set",
+    ),
+    path(
+        "quest/<int:quest_id>/one-more/done/",
+        views.complete_one_more_set,
+        name="complete_one_more_set",
+    ),
     path("clear-day/", views.clear_day, name="clear_day"),
     path(
         "quest/<int:quest_id>/toggle-complete/",

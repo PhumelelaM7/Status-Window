@@ -3885,7 +3885,7 @@ select {
 
 .exercise-row {
     display: grid;
-    grid-template-columns: 28px 1fr;
+    grid-template-columns: 28px 1fr auto;
     gap: 8px;
     align-items: center;
     margin: 0 0 8px;
@@ -3896,6 +3896,73 @@ select {
 
 .exercise-row.done {
     border-color: rgba(79, 216, 255, 0.55);
+}
+
+.exercise-row.pain-flagged {
+    border-color: rgba(255, 77, 109, 0.7);
+}
+
+.pain-flag-form {
+    margin: 0;
+}
+
+.pain-flag {
+    min-width: 52px;
+    padding: 6px 8px;
+    border: 1px solid var(--cyan-dim);
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.pain-flag.on {
+    border-color: var(--danger);
+    color: var(--danger);
+}
+
+.pain-flag-label,
+.pain-skip-line,
+.hard-thing-hint {
+    display: block;
+    margin: 4px 0 0;
+    color: var(--gold);
+    font-size: 0.78rem;
+    letter-spacing: 0.04em;
+}
+
+.pain-skip-line,
+.hard-thing-hint {
+    margin: 0 0 12px;
+}
+
+.one-more-card,
+.reckoning-card,
+.reckoning-history {
+    margin: 14px 0;
+}
+
+.one-more-form,
+.reckoning-history-list {
+    display: grid;
+    gap: 8px;
+}
+
+.reckoning-history summary {
+    cursor: pointer;
+    list-style: none;
+}
+
+.reckoning-history-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.briefing-remember-snippet {
+    color: var(--muted);
 }
 
 .exercise-row-link {
@@ -4021,7 +4088,10 @@ a.quest-title {
     .report-window,
     .report-window.panel-rise,
     .proof-archive-card,
-    .proof-archive-card.panel-rise {
+    .proof-archive-card.panel-rise,
+    .one-more-card,
+    .reckoning-card,
+    .reckoning-history {
         animation: none !important;
         opacity: 1;
         transform: none;
