@@ -14,7 +14,17 @@ from django.utils import timezone
 from accounts.models import level_for_xp, rank_for_level
 from goals.models import Goal
 from quests.models import Quest
-from sensei.client import call_groq, complete, fallback_payload, turns_remaining
+from sensei.client import (
+    anonymous_max_tokens,
+    call_groq,
+    complete,
+    complete_anonymous,
+    fallback_payload,
+    signed_in_max_tokens,
+    turns_remaining,
+)
+from sensei.persona import build_chat_messages
+from sensei.receptionist import trim_history_turns
 from sensei.models import GoalJudgment, RestrictionState, SenseiMessage
 from sensei.unlocks import grant_full_unlock
 from sensei.services import (
@@ -127,6 +137,197 @@ class SenseiClientFallbackTests(TestCase):
         self.assertIn("403", joined)
         self.assertNotIn("test-key", joined)
         self.assertNotIn("Hello", joined)
+
+    def test_prompt_payloads_stay_under_character_caps(self):
+        anonymous_question = "What is this app? Can I try One More?"
+        signed_in_question = (
+            "What should I train today if a movement is pain-flagged, "
+            "and how does The Reckoning work?"
+        )
+        anonymous = build_chat_messages(
+            "anonymous",
+            question=anonymous_question,
+        ) + [{"role": "user", "content": anonymous_question}]
+        signed_in = build_chat_messages(
+            "signed_in",
+            question=signed_in_question,
+            unlock_step=1,
+            next_action="Create your first quest on TODAY",
+            extra_status=(
+                "Hunter demo: points=0 xp=0 level=1 rank=E. "
+                "Today's workout: Foundation workout at 18:00, 3 exercises. "
+                "Workout streak: 0 days. Workouts in the last 7 days: 0."
+            ),
+        ) + [{"role": "user", "content": signed_in_question}]
+        anonymous_blob = "\n".join(row.get("content") or "" for row in anonymous)
+        signed_in_blob = "\n".join(row.get("content") or "" for row in signed_in)
+        self.assertIn("mitoshi-v7", anonymous_blob)
+        self.assertIn("mitoshi-v7", signed_in_blob)
+        self.assertIn("One More", signed_in_blob)
+        self.assertIn("The Reckoning", signed_in_blob)
+        self.assertIn("pain-flagged", signed_in_blob.lower())
+        anonymous_size = sum(len(row.get("content") or "") for row in anonymous)
+        signed_in_size = sum(len(row.get("content") or "") for row in signed_in)
+        self.assertLess(anonymous_size, 6000)
+        self.assertLess(signed_in_size, 9000)
+
+    def test_history_keeps_the_last_four_turns(self):
+        history = []
+        for index in range(6):
+            history.append({"role": "user", "content": f"user {index}"})
+            history.append({"role": "assistant", "content": f"assistant {index}"})
+        trimmed = trim_history_turns(history)
+        self.assertEqual(len(trimmed), 8)
+        self.assertEqual(trimmed[0]["content"], "user 2")
+        self.assertEqual(trimmed[-1]["content"], "assistant 5")
+
+    def test_token_floors_and_gpt_oss_payload(self):
+        self.assertGreaterEqual(anonymous_max_tokens(), 500)
+        self.assertGreaterEqual(signed_in_max_tokens(), 700)
+
+        body = json.dumps({
+            "choices": [{"message": {"content": '{"reply": "Stand."}'}}],
+        }).encode("utf-8")
+
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return body
+
+        captured = {}
+
+        def fake_urlopen(request, timeout=None):
+            captured["payload"] = json.loads(request.data.decode("utf-8"))
+            return FakeResponse()
+
+        with override_settings(
+            GROQ_API_KEY="test-key",
+            GROQ_MODEL="openai/gpt-oss-20b",
+        ):
+            with patch("sensei.client.urllib.request.urlopen", side_effect=fake_urlopen):
+                call_groq([{"role": "user", "content": "Hello"}], max_tokens=500)
+
+        payload = captured["payload"]
+        self.assertEqual(payload["reasoning_effort"], "low")
+        self.assertIs(payload["include_reasoning"], False)
+        self.assertEqual(payload["max_tokens"], 500)
+
+    def test_json_validate_failed_retries_once_with_doubled_tokens(self):
+        error = urllib.error.HTTPError(
+            "https://api.groq.com/openai/v1/chat/completions",
+            400,
+            "Bad Request",
+            hdrs=None,
+            fp=BytesIO(
+                b'{"error":{"message":"max completion tokens reached",'
+                b'"code":"json_validate_failed"}}'
+            ),
+        )
+        success = json.dumps({
+            "choices": [{"message": {"content": '{"reply": "Stand."}'}}],
+        }).encode("utf-8")
+
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return success
+
+        calls = []
+
+        def fake_urlopen(request, timeout=None):
+            payload = json.loads(request.data.decode("utf-8"))
+            calls.append(payload["max_tokens"])
+            if len(calls) == 1:
+                raise error
+            return FakeResponse()
+
+        with override_settings(GROQ_API_KEY="test-key"):
+            with patch("sensei.client.urllib.request.urlopen", side_effect=fake_urlopen):
+                content = call_groq(
+                    [{"role": "user", "content": "Hello"}],
+                    max_tokens=500,
+                )
+        self.assertEqual(content, '{"reply": "Stand."}')
+        self.assertEqual(calls, [500, 1000])
+
+    def test_http_429_is_not_retried(self):
+        error = urllib.error.HTTPError(
+            "https://api.groq.com/openai/v1/chat/completions",
+            429,
+            "rate limited",
+            hdrs=None,
+            fp=BytesIO(b'{"error":{"code":"rate_limit_exceeded"}}'),
+        )
+        calls = {"count": 0}
+
+        def fake_urlopen(request, timeout=None):
+            calls["count"] += 1
+            raise error
+
+        with override_settings(GROQ_API_KEY="test-key"):
+            with patch("sensei.client.urllib.request.urlopen", side_effect=fake_urlopen):
+                with self.assertRaises(urllib.error.HTTPError):
+                    call_groq([{"role": "user", "content": "Hello"}], max_tokens=500)
+        self.assertEqual(calls["count"], 1)
+
+    def test_http_400_logs_groq_error_code(self):
+        error = urllib.error.HTTPError(
+            "https://api.groq.com/openai/v1/chat/completions",
+            400,
+            "Bad Request",
+            hdrs=None,
+            fp=BytesIO(
+                b'{"error":{"message":"bad json","code":"json_validate_failed"}}'
+            ),
+        )
+        with override_settings(GROQ_API_KEY="test-key"):
+            with patch("sensei.client.call_groq", side_effect=error):
+                with self.assertLogs("sensei.client", level="WARNING") as captured:
+                    complete(
+                        self.user,
+                        [{"role": "user", "content": "Hello"}],
+                        user_text="Hello",
+                        kind="chat",
+                    )
+        joined = "\n".join(captured.output)
+        self.assertIn("json_validate_failed", joined)
+        self.assertNotIn("test-key", joined)
+        self.assertNotIn("Hello", joined)
+
+    def test_groq_failure_uses_faq_reply_when_facts_match(self):
+        error = urllib.error.HTTPError(
+            "https://api.groq.com/openai/v1/chat/completions",
+            429,
+            "rate limited",
+            hdrs=None,
+            fp=BytesIO(b""),
+        )
+        with override_settings(GROQ_API_KEY="test-key"):
+            with patch("sensei.client.call_groq", side_effect=error):
+                anonymous = complete_anonymous(
+                    [{"role": "user", "content": "What is this app?"}],
+                    user_text="What is this app?",
+                )
+                signed_in = complete(
+                    self.user,
+                    [{"role": "user", "content": "What is this app?"}],
+                    user_text="What is this app?",
+                    kind="chat",
+                )
+        self.assertIn("cultivation mechanism", json.loads(anonymous)["reply"].lower())
+        self.assertIn("cultivation mechanism", json.loads(signed_in)["reply"].lower())
+        self.assertNotIn("try again in a minute", json.loads(anonymous)["reply"].lower())
+        self.assertNotIn("try again in a minute", json.loads(signed_in)["reply"].lower())
 
     def test_fallback_judgment_fails_thin_proof_and_passes_detailed_proof(self):
         fail = fallback_payload(kind="judge", user_text="nope")

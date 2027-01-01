@@ -43,6 +43,48 @@ def load_allowed_links():
     return data
 
 
+CORE_FACT_KEYS = (
+    "what_it_is",
+    "outside_facts",
+    "creator",
+)
+
+# Extra question words that should pull a locked section even when
+# the section key itself is not in the hunter's wording.
+SECTION_KEYWORDS = {
+    "ranks": ("rank", "level", "status"),
+    "xp_and_points": ("xp", "point", "points", "reward"),
+    "quests_and_tiers": ("quest", "quests", "today", "tier", "essential"),
+    "workouts_are_the_backbone": ("workout", "train", "training", "exercise"),
+    "workout_quests_and_rest_days": (
+        "workout",
+        "rest",
+        "exercise",
+        "pain",
+        "mobility",
+    ),
+    "streaks": ("streak",),
+    "penalty_zone": ("penalty", "recovery"),
+    "judgments": ("judge", "judgment", "verdict"),
+    "goal_reports_and_proof": ("goal", "report", "proof", "archive"),
+    "thoth_and_decrees": ("thoth", "title", "decree", "hall"),
+    "mind_training": ("mind", "memory", "focus", "brain", "drill"),
+    "unlock_ladder": ("unlock", "ladder"),
+    "morning_briefing": ("briefing", "morning", "remember"),
+    "toughness_ethic": (
+        "toughness",
+        "one more",
+        "reckoning",
+        "hard thing",
+        "pain",
+        "excuse",
+        "honesty",
+    ),
+    "install_as_app": ("install", "pwa", "iphone", "android"),
+    "visitor_front_desk": ("register", "waitlist", "visitor", "signup", "sign up"),
+}
+
+
 def facts_for_mode(mode):
     """Fact set for visitors (front desk) or members (coaching)."""
 
@@ -108,3 +150,64 @@ def links_for_mode(mode):
             }
         )
     return links
+
+
+def _question_matches_section(key, question):
+    """True when the question names a facts section or a related keyword."""
+
+    blob = str(question or "").strip().lower()
+    if not blob:
+        return False
+    label = str(key or "").replace("_", " ").strip().lower()
+    if label and label in blob:
+        return True
+    for part in label.split():
+        if len(part) > 3 and part in blob:
+            return True
+    return any(token in blob for token in SECTION_KEYWORDS.get(key, ()))
+
+
+def _select_section_value(key, value, question):
+    """Keep a matched section, or only the nested keys the question names."""
+
+    if not isinstance(value, dict):
+        return value
+    blob = str(question or "").strip().lower()
+    section_named = bool(str(key or "").replace("_", " ").strip().lower() in blob)
+    matched = {
+        sub_k: sub_v
+        for sub_k, sub_v in value.items()
+        if sub_v and _question_matches_section(sub_k, question)
+    }
+    if matched:
+        return matched
+    if section_named:
+        return value
+    blob_words = [
+        word
+        for word in blob.replace("?", " ").replace(",", " ").split()
+        if len(word) > 3
+    ]
+    narrowed = {}
+    for sub_k, sub_v in value.items():
+        if not sub_v:
+            continue
+        haystack = f"{sub_k.replace('_', ' ')} {sub_v}".lower()
+        if any(word in haystack for word in blob_words):
+            narrowed[sub_k] = sub_v
+    return narrowed
+
+
+def select_facts_for_question(mode, question=""):
+    """Always-on core facts plus sections that match the hunter's question."""
+
+    facts = facts_for_mode(mode)
+    selected = {key: facts[key] for key in CORE_FACT_KEYS if key in facts}
+    for key, value in facts.items():
+        if key in selected or key == "allowed_actions":
+            continue
+        if _question_matches_section(key, question):
+            chosen = _select_section_value(key, value, question)
+            if chosen:
+                selected[key] = chosen
+    return selected

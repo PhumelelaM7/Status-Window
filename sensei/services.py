@@ -340,7 +340,7 @@ def apply_confirmed_action(user, action):
     return {"type": "create_goal", "id": goal.id, "title": goal.title}
 
 
-def _history_messages(user):
+def _history_messages(user, question=""):
     """Build the Groq message list from the persona, unlock step, and window."""
 
     profile = user.profile
@@ -374,6 +374,7 @@ def _history_messages(user):
         unlock_step=state.step,
         next_action=next_step_hint(user),
         extra_status=status_line,
+        question=question,
     )
 
 
@@ -458,7 +459,7 @@ def chat_with_sensei(user, user_text, confirm_action=None):
                 payload = faq_payload(faq_reply, reason="faq-facts")
             else:
                 history = redact_messages(
-                    _history_messages(user)
+                    _history_messages(user, question=text)
                     + [{"role": "user", "content": redact_for_model(text)}]
                 )
                 raw = complete(
@@ -545,7 +546,7 @@ def judge_target(user, reflection_text, quest_id=None, goal_id=None):
     )
     raw = complete(
         user,
-        _history_messages(user) + [{"role": "user", "content": prompt}],
+        _history_messages(user, question=prompt) + [{"role": "user", "content": prompt}],
         user_text=reflection,
         kind="judge",
     )
@@ -650,7 +651,7 @@ def _call_goal_completion_model(user, prompt, report_text):
         return None
     try:
         raw = call_groq(
-            _history_messages(user) + [{"role": "user", "content": prompt}],
+            _history_messages(user, question=prompt) + [{"role": "user", "content": prompt}],
             max_tokens=max(signed_in_max_tokens(), 400),
         )
         return parse_sensei_json(raw)

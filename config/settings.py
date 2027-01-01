@@ -249,17 +249,17 @@ try:
 except ValueError:
     SENSEI_ANON_IP_DAILY_LIMIT = 20
 try:
-    SENSEI_ANON_MAX_TOKENS = int(os.getenv('SENSEI_ANON_MAX_TOKENS', '160'))
+    SENSEI_ANON_MAX_TOKENS = int(os.getenv('SENSEI_ANON_MAX_TOKENS', '500'))
 except ValueError:
-    SENSEI_ANON_MAX_TOKENS = 160
+    SENSEI_ANON_MAX_TOKENS = 500
 try:
     SENSEI_ANON_MAX_INPUT = int(os.getenv('SENSEI_ANON_MAX_INPUT', '280'))
 except ValueError:
     SENSEI_ANON_MAX_INPUT = 280
 try:
-    SENSEI_CHAT_MAX_TOKENS = int(os.getenv('SENSEI_CHAT_MAX_TOKENS', '280'))
+    SENSEI_CHAT_MAX_TOKENS = int(os.getenv('SENSEI_CHAT_MAX_TOKENS', '700'))
 except ValueError:
-    SENSEI_CHAT_MAX_TOKENS = 280
+    SENSEI_CHAT_MAX_TOKENS = 700
 
 # Logged-out visitors meet Mitoshi first, then register or log in.
 LOGIN_URL = "sensei_welcome"
