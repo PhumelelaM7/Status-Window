@@ -10,6 +10,7 @@ db.sqlite3
 *.sqlite3
 staticfiles/
 media/
+private_media/
 .venv/
 status_window_dump*.json
 *_dump.json

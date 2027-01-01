@@ -250,6 +250,7 @@ def submit_reckoning(user, session, day=None):
     raw = complete_reckoning(
         build_reckoning_messages(excuses, avoided, differently),
         fallback_text=fallback,
+        user=user,
     )
     reply, used_fallback = parse_reckoning_payload(raw, fallback)
     iso_year, iso_week, sunday = reckoning_iso_key(day)

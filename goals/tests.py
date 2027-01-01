@@ -3,18 +3,20 @@
 import json
 import tempfile
 from datetime import datetime, time, timedelta
-from io import BytesIO
+from io import BytesIO, StringIO
+from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from goals.completion import compute_pattern_flags, fallback_goal_verdict, linked_quest_stats
 from goals.models import Goal, GoalCompletionReport
-from goals.proof import validate_proof_image, ProofImageError
+from goals.proof import prepare_proof_image, validate_proof_image, ProofImageError
 from quests.models import Quest
 from sensei.models import RestrictionState, ThothAudience
 from sensei.services import get_active_restriction, judge_goal_completion
@@ -27,9 +29,19 @@ PASS_REPORT = (
     "The success definition was to finish without walking."
 )
 SHORT_BUT_VALID = "I finished the planned work and wrote the result down."
-JPEG_BYTES = b"\xff\xd8\xff\xe0" + b"\x00" * 64
-PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
-WEBP_BYTES = b"RIFF" + b"\x00\x00\x00\x00" + b"WEBP" + b"\x00" * 64
+def _real_image_bytes(fmt):
+    """Build a tiny real image so Pillow can re-save proof uploads."""
+
+    from PIL import Image
+
+    buffer = BytesIO()
+    Image.new("RGB", (16, 16), (180, 40, 40)).save(buffer, format=fmt)
+    return buffer.getvalue()
+
+
+JPEG_BYTES = _real_image_bytes("JPEG")
+PNG_BYTES = _real_image_bytes("PNG")
+WEBP_BYTES = _real_image_bytes("WEBP")
 
 
 def make_goal(user, title="Run 5km without stopping", major=False):
@@ -61,7 +73,12 @@ class GoalCompletionReportTests(TestCase):
     def setUp(self):
         self.media = tempfile.TemporaryDirectory()
         self.addCleanup(self.media.cleanup)
-        self.media_override = override_settings(MEDIA_ROOT=self.media.name)
+        self.private_media = tempfile.TemporaryDirectory()
+        self.addCleanup(self.private_media.cleanup)
+        self.media_override = override_settings(
+            MEDIA_ROOT=self.media.name,
+            PRIVATE_MEDIA_ROOT=self.private_media.name,
+        )
         self.media_override.enable()
         self.addCleanup(self.media_override.disable)
 
@@ -516,3 +533,126 @@ class GoalCompletionReportTests(TestCase):
             partial,
             "Passed. Next time, bring proof for your archive and +15 XP.",
         )
+
+
+@override_settings(GROQ_API_KEY="")
+class PrivateProofAccessTests(TestCase):
+    """Proof images stream only to the owner and never sit on public /media/."""
+
+    def setUp(self):
+        self.media = tempfile.TemporaryDirectory()
+        self.addCleanup(self.media.cleanup)
+        self.private_media = tempfile.TemporaryDirectory()
+        self.addCleanup(self.private_media.cleanup)
+        self.override = override_settings(
+            MEDIA_ROOT=self.media.name,
+            PRIVATE_MEDIA_ROOT=self.private_media.name,
+        )
+        self.override.enable()
+        self.addCleanup(self.override.disable)
+
+        self.user = User.objects.create_user("proofowner", password="test-pass-123")
+        self.other = User.objects.create_user("proofother", password="test-pass-123")
+        grant_full_unlock(self.user)
+        grant_full_unlock(self.other)
+        self.client.login(username="proofowner", password="test-pass-123")
+        self.goal = age_goal(make_goal(self.user))
+
+    def _submit_with_image(self):
+        response = self.client.post(
+            reverse("report_goal_complete", args=[self.goal.id]),
+            {"text": PASS_REPORT, "proof_image": jpeg_upload("shot.jpg")},
+        )
+        self.assertEqual(response.status_code, 302)
+        return GoalCompletionReport.objects.get(goal=self.goal)
+
+    def test_owner_can_open_proof_image(self):
+        report = self._submit_with_image()
+        audience = ThothAudience.objects.get(goal=self.goal)
+        self.client.post(reverse("thoth_accept", args=[audience.id]))
+        url = reverse("goal_proof_image", args=[report.id])
+        page = self.client.get(url)
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page["Content-Type"], "image/jpeg")
+        archive = self.client.get(reverse("proof_archive"))
+        self.assertContains(archive, url)
+        self.assertNotContains(archive, "/media/goal_proofs/")
+
+    def test_other_user_gets_404(self):
+        report = self._submit_with_image()
+        self.client.logout()
+        self.client.login(username="proofother", password="test-pass-123")
+        response = self.client.get(reverse("goal_proof_image", args=[report.id]))
+        self.assertEqual(response.status_code, 404)
+
+    def test_anonymous_is_redirected(self):
+        report = self._submit_with_image()
+        self.client.logout()
+        response = self.client.get(reverse("goal_proof_image", args=[report.id]))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/sensei/welcome/", response["Location"])
+
+    def test_public_media_does_not_serve_proofs(self):
+        report = self._submit_with_image()
+        public_guess = f"/media/{report.proof_image.name}"
+        response = self.client.get(public_guess)
+        self.assertEqual(response.status_code, 404)
+        stored = Path(self.private_media.name) / report.proof_image.name
+        self.assertTrue(stored.exists())
+        leaked = Path(self.media.name) / report.proof_image.name
+        self.assertFalse(leaked.exists())
+
+    def test_exif_is_stripped_on_upload(self):
+        from PIL import Image
+
+        image = Image.new("RGB", (20, 20), (10, 80, 160))
+        exif = image.getexif()
+        exif[0x010F] = "SecretCam"
+        buffer = BytesIO()
+        image.save(buffer, format="JPEG", exif=exif)
+        upload = SimpleUploadedFile(
+            "exif.jpg",
+            buffer.getvalue(),
+            content_type="image/jpeg",
+        )
+        cleaned = prepare_proof_image(upload)
+        cleaned.seek(0)
+        saved = Image.open(cleaned)
+        self.assertFalse(saved.getexif().get(0x010F))
+
+        response = self.client.post(
+            reverse("report_goal_complete", args=[self.goal.id]),
+            {
+                "text": PASS_REPORT,
+                "proof_image": SimpleUploadedFile(
+                    "exif.jpg",
+                    buffer.getvalue(),
+                    content_type="image/jpeg",
+                ),
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        report = GoalCompletionReport.objects.get(goal=self.goal)
+        stored = Image.open(report.proof_image.path)
+        self.assertFalse(stored.getexif().get(0x010F))
+
+    def test_move_goal_proofs_is_idempotent(self):
+        report = self._submit_with_image()
+        name = report.proof_image.name
+        private_path = Path(self.private_media.name) / name
+        public_path = Path(self.media.name) / name
+        public_path.parent.mkdir(parents=True, exist_ok=True)
+        public_path.write_bytes(private_path.read_bytes())
+        private_path.unlink()
+
+        out = StringIO()
+        call_command("move_goal_proofs", stdout=out)
+        self.assertTrue(private_path.exists())
+        self.assertFalse(public_path.exists())
+        self.assertIn("Moved 1", out.getvalue())
+
+        again = StringIO()
+        call_command("move_goal_proofs", stdout=again)
+        self.assertIn("skipped 1", again.getvalue())
+        self.assertTrue(private_path.exists())
+

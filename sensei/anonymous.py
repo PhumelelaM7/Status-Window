@@ -39,6 +39,16 @@ def anon_ip_daily_limit():
         return 20
 
 
+def anon_global_daily_limit():
+    """Site-wide anonymous AI turns allowed since local midnight."""
+
+    raw = getattr(settings, "SENSEI_ANON_GLOBAL_DAILY_LIMIT", 200)
+    try:
+        return max(0, int(raw))
+    except (TypeError, ValueError):
+        return 200
+
+
 def anon_max_input():
     """Maximum anonymous message length."""
 
@@ -50,12 +60,26 @@ def anon_max_input():
 
 
 def client_ip(request):
-    """Best-effort client IP for the daily anonymous cap."""
+    """Client IP for caps and rate limits.
 
+    REMOTE_ADDR is used unless DJANGO_TRUSTED_PROXY is on. Behind a
+    trusted proxy (PythonAnywhere), prefer X-Real-IP, then the LAST
+    X-Forwarded-For hop. The first X-Forwarded-For value is
+    attacker-controlled and is never trusted.
+    """
+
+    remote = request.META.get("REMOTE_ADDR") or "0.0.0.0"
+    if not getattr(settings, "DJANGO_TRUSTED_PROXY", False):
+        return remote
+    real_ip = (request.META.get("HTTP_X_REAL_IP") or "").strip()
+    if real_ip:
+        return real_ip
     forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
     if forwarded:
-        return forwarded.split(",")[0].strip() or "0.0.0.0"
-    return request.META.get("REMOTE_ADDR") or "0.0.0.0"
+        hops = [part.strip() for part in forwarded.split(",") if part.strip()]
+        if hops:
+            return hops[-1]
+    return remote
 
 
 def session_turns_used(request):
@@ -79,20 +103,32 @@ def ip_turns_used_today(ip_address):
     ).count()
 
 
+def global_turns_used_today():
+    """How many anonymous messages the whole site has sent today."""
+
+    start = timezone.make_aware(
+        datetime.combine(timezone.localdate(), time.min)
+    )
+    return AnonymousCounselTurn.objects.filter(created_at__gte=start).count()
+
+
 def anonymous_capped(request):
-    """True when the session cap or the IP daily cap is exhausted."""
+    """True when the session, IP, or global daily cap is exhausted."""
 
     if session_turns_used(request) >= anon_session_limit():
         return True
-    return ip_turns_used_today(client_ip(request)) >= anon_ip_daily_limit()
+    if ip_turns_used_today(client_ip(request)) >= anon_ip_daily_limit():
+        return True
+    return global_turns_used_today() >= anon_global_daily_limit()
 
 
 def anonymous_turns_remaining(request):
-    """Smaller of the leftover session and IP allowances."""
+    """Smaller of the leftover session, IP, and global allowances."""
 
     session_left = max(0, anon_session_limit() - session_turns_used(request))
     ip_left = max(0, anon_ip_daily_limit() - ip_turns_used_today(client_ip(request)))
-    return min(session_left, ip_left)
+    global_left = max(0, anon_global_daily_limit() - global_turns_used_today())
+    return min(session_left, ip_left, global_left)
 
 
 def anonymous_thread(request):
@@ -208,6 +244,7 @@ def chat_anonymous(request, user_text):
                         payload["reason"] = "escalate"
             reply_text = (payload.get("reply") or "").lower()
             if payload.get("reason") != "escalate" and "try again in a minute" not in reply_text:
+                payload["proposed_actions"] = []
                 set_cached_faq("anonymous", text, payload)
 
     # Anonymous chat cannot propose mutations or judgments.

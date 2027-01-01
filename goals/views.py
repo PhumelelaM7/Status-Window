@@ -3,6 +3,7 @@ and unlinking quests from goals — all scoped to the logged-in user.
 """
 
 from django.contrib import messages
+from django.http import FileResponse, Http404
 from django.shortcuts import render, get_object_or_404, redirect
 from django.utils import timezone
 from .models import Goal, GoalCompletionReport
@@ -207,6 +208,38 @@ def toggle_goal_complete(request, goal_id):
         bonus = last_pass.proof_bonus_xp or 0
     award_progress(request.user, xp=-(GOAL_COMPLETE_XP + bonus))
     return redirect("goal_detail", goal_id=goal.id)
+
+
+@require_feature(FEATURE_GOALS)
+def proof_image(request, report_id):
+    """Stream a proof file only to the hunter who uploaded it.
+
+    Other accounts get 404 so a guessed id cannot confirm the file
+    exists. Anonymous visitors are sent to login by require_feature.
+    """
+
+    report = get_object_or_404(
+        GoalCompletionReport,
+        id=report_id,
+        user=request.user,
+    )
+    if not report.proof_image:
+        raise Http404("Proof image not found.")
+    try:
+        handle = report.proof_image.open("rb")
+    except (FileNotFoundError, OSError, ValueError) as exc:
+        raise Http404("Proof image not found.") from exc
+
+    from .proof import CONTENT_TYPES, sniff_image_kind
+
+    header = handle.read(16)
+    handle.seek(0)
+    kind = sniff_image_kind(header) or "jpeg"
+    response = FileResponse(handle, content_type=CONTENT_TYPES[kind])
+    response["Content-Disposition"] = f'inline; filename="proof-{report.id}"'
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @require_feature(FEATURE_GOALS)

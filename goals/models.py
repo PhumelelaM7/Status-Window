@@ -3,6 +3,9 @@ import uuid
 
 from django.db import models
 from django.contrib.auth.models import User
+from django.urls import reverse
+
+from .storage import private_proof_storage
 
 
 def goal_proof_upload_to(instance, filename):
@@ -116,6 +119,7 @@ class GoalCompletionReport(models.Model):
     text = models.TextField()
     proof_image = models.FileField(
         upload_to=goal_proof_upload_to,
+        storage=private_proof_storage,
         blank=True,
         null=True,
     )
@@ -149,6 +153,13 @@ class GoalCompletionReport(models.Model):
         from .proof import proof_url_domain
 
         return proof_url_domain(self.proof_url)
+
+    def proof_image_href(self):
+        """Login-required URL that streams this report's proof image."""
+
+        if not self.proof_image:
+            return ""
+        return reverse("goal_proof_image", args=[self.id])
 
     def text_snippet(self, limit=140):
         """Short report text for the Proof Archive cards."""

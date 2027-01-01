@@ -265,7 +265,7 @@ def cached_focus_line(user, today=None, quests_unlocked=True, quest_info=None, s
         streak,
         penalty_frozen,
     )
-    raw = complete_briefing(messages, fallback_text=FALLBACK_FOCUS)
+    raw = complete_briefing(messages, fallback_text=FALLBACK_FOCUS, user=user)
     focus, used_fallback = parse_focus_payload(raw, fallback=FALLBACK_FOCUS)
     # Cache even the fallback so a reload cannot spend another Groq call.
     MorningBriefing.objects.filter(pk=row.pk, focus_line="").update(

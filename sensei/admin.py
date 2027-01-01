@@ -13,6 +13,9 @@ from .models import (
     UnlockState,
     WaitlistSignup,
     WeeklyReckoning,
+    GroqCallLog,
+    GroqMinuteBudget,
+    GroqPauseState,
 )
 
 admin.site.register(SenseiMessage)
@@ -27,3 +30,6 @@ admin.site.register(OnboardingProfile)
 admin.site.register(SupportTicket)
 admin.site.register(WaitlistSignup)
 admin.site.register(WeeklyReckoning)
+admin.site.register(GroqCallLog)
+admin.site.register(GroqMinuteBudget)
+admin.site.register(GroqPauseState)

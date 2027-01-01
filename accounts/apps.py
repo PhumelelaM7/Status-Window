@@ -10,3 +10,6 @@ class AccountsConfig(AppConfig):
         # models.py actually runs and registers the signal, since
         # Django calls ready() once during startup
         import accounts.models
+        from config.sqlite import connect_sqlite_pragmas
+
+        connect_sqlite_pragmas()

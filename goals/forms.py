@@ -3,7 +3,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
 
 from .models import Goal
-from .proof import ProofImageError, validate_proof_image
+from .proof import ProofImageError, prepare_proof_image
 
 
 class GoalForm(forms.ModelForm):
@@ -81,10 +81,9 @@ class GoalCompletionReportForm(forms.Form):
         if not uploaded:
             return uploaded
         try:
-            validate_proof_image(uploaded)
+            return prepare_proof_image(uploaded)
         except ProofImageError as exc:
             raise ValidationError(str(exc)) from exc
-        return uploaded
 
     def clean_proof_url(self):
         """Accept only http(s) URLs."""

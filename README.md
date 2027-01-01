@@ -221,27 +221,25 @@ Quest actions (complete, move, enable, notes, mark failed, unlink) are POST-only
 
 ## Media files (goal proof images)
 
-Uploaded proof images are stored under `MEDIA_ROOT` and served at `MEDIA_URL`.
+Goal proof images are private. They are stored under `PRIVATE_MEDIA_ROOT` and streamed only to the owner through a login-required view. They are not served from `/media/`.
 
 | Setting | Default |
 |---------|---------|
-| `MEDIA_URL` | `/media/` |
+| `PRIVATE_MEDIA_ROOT` | `private_media/` in the project folder |
+| `MEDIA_URL` | `/media/` (other public media only, if any) |
 | `MEDIA_ROOT` | `media/` in the project folder |
 
-Local `runserver` with `DJANGO_DEBUG=True` serves `/media/` itself. `media/` is git-ignored. Never commit uploaded proof images.
+`private_media/` and `media/` are git-ignored. Never commit uploaded proof images.
 
 ### PythonAnywhere
 
-WhiteNoise serves collected static files. It does **not** serve uploaded media. After deploying this change:
+WhiteNoise serves collected static files. Do **not** add a public Static files mapping for goal proofs.
 
-1. Keep serving `/static/` through WhiteNoise after `collectstatic`. A Static files mapping for `/static/` is optional.
-2. Add a **Static files** mapping for media:
-   - URL: `/media/`
-   - Directory: `/home/statuswindow/Status-Window/media/`
-3. Create the folder if needed: `mkdir -p /home/statuswindow/Status-Window/media`
-4. Reload the web app.
-
-If the account name or project path differs, point the directory at that checkout’s `media/` folder. Without this mapping, proof-image links on the goal history will 404.
+1. Keep serving `/static/` through WhiteNoise after `collectstatic`.
+2. Remove any existing **Static files** mapping for `/media/` that pointed at `media/` or `goal_proofs`.
+3. Create the private folder: `mkdir -p /home/statuswindow/Status-Window/private_media`
+4. After migrate: `python manage.py move_goal_proofs`
+5. Reload the web app.
 
 See also `docs/PYTHONANYWHERE.md`.
 

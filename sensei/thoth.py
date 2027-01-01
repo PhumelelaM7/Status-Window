@@ -244,11 +244,15 @@ def parse_thoth_verdict(raw, stats):
     return text[:600]
 
 
-def request_verdict(stats):
+def request_verdict(stats, user=None):
     """One Groq call, or the deterministic fallback."""
 
     messages = build_thoth_messages(stats)
-    raw = complete_thoth(messages, fallback_text=fallback_verdict(stats))
+    raw = complete_thoth(
+        messages,
+        fallback_text=fallback_verdict(stats),
+        user=user,
+    )
     return parse_thoth_verdict(raw, stats)
 
 
@@ -272,7 +276,7 @@ def grant_audience(user, goal):
         return existing, False
 
     stats = collect_goal_stats(user, goal)
-    verdict = request_verdict(stats)
+    verdict = request_verdict(stats, user=user)
     title = choose_title(user, stats)
     bonus_xp = thoth_xp_for(stats["quests_kept"])
 
