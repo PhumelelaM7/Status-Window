@@ -24,6 +24,8 @@
         <div class="status-streak">
             <p class="status-label">STREAK</p>
             <p class="streak-value">×{{ streak }}</p>
+            <p class="status-label">TRAINING</p>
+            <p class="streak-value">×{{ workout_streak }}</p>
         </div>
     </div>
 
@@ -114,5 +116,24 @@
 </form>
 {% if form.errors %}
     {{ form.errors }}
+{% endif %}
+
+<form method="post" class="display-name-form rest-days-form">
+    {% csrf_token %}
+    <input type="hidden" name="save_rest_days" value="1">
+    <p class="status-label">WEEKLY REST DAYS</p>
+    <p class="points-help">Rest days skip the training streak. A scheduled workout on a rest day still counts, and still opens the Penalty Zone if left unfinished.</p>
+    <div class="rest-day-grid">
+        {% for checkbox in rest_form.rest_days %}
+            <label class="rest-day-choice">
+                {{ checkbox.tag }}
+                {{ checkbox.choice_label }}
+            </label>
+        {% endfor %}
+    </div>
+    <button type="submit">SAVE REST DAYS</button>
+</form>
+{% if rest_form.errors %}
+    {{ rest_form.errors }}
 {% endif %}
 {% endblock %}

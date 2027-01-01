@@ -28,6 +28,14 @@ class QuestForm(forms.ModelForm):
                 "goal"
             ].queryset.filter(user=user)
 
+    def clean(self):
+        """Workout quests always save as Essential."""
+
+        cleaned = super().clean()
+        if cleaned.get("is_workout"):
+            cleaned["category"] = Quest.ESSENTIAL
+        return cleaned
+
     class Meta:
         # Tell Django which model this form is based on.
         model = Quest
@@ -40,6 +48,7 @@ class QuestForm(forms.ModelForm):
             "goal",
             "category",
             "is_daily_report",
+            "is_workout",
             "scheduled_date",
             "start_time",
             "duration_minutes",

@@ -90,7 +90,7 @@
             <span class="hud-corners" aria-hidden="true"></span>
             <div class="daily-hud-top">
                 <p class="hud-title">[ DAILY QUEST ]</p>
-                <p class="streak-badge">STREAK ×{{ streak }}</p>
+                <p class="streak-badge">STREAK ×{{ streak }} · TRAIN ×{{ workout_streak }}</p>
             </div>
 
             <div class="date-nav">
@@ -146,6 +146,33 @@
             <p><a href="{% url 'add_quest' %}">+ Schedule a quest for a future date</a></p>
 
         {% else %}
+
+            {% if show_rest_day_prompt %}
+                <div class="hud-frame training-prompt rest-day-prompt system-boot">
+                    <span class="hud-corners" aria-hidden="true"></span>
+                    <p class="hud-title">{{ rest_day_prompt }}</p>
+                    <div class="auth-rule"></div>
+                    <p class="training-prompt-copy">Recovery is part of the work. A mobility session is optional.</p>
+                    <form method="post" action="{% url 'start_mobility_session' %}">
+                        {% csrf_token %}
+                        <button type="submit" class="action-btn">[ MOBILITY FLOW ]</button>
+                    </form>
+                </div>
+            {% elif show_no_training_prompt %}
+                <div class="hud-frame training-prompt system-boot">
+                    <span class="hud-corners" aria-hidden="true"></span>
+                    <p class="hud-title">{{ no_training_prompt }}</p>
+                    <div class="auth-rule"></div>
+                    <p class="training-prompt-copy">Working out is the day's backbone. Add a workout, or take a Mobility flow rest-day session.</p>
+                    <div class="training-prompt-actions">
+                        <a href="{% url 'add_quest' %}" class="action-btn">[ ADD WORKOUT ]</a>
+                        <form method="post" action="{% url 'start_mobility_session' %}">
+                            {% csrf_token %}
+                            <button type="submit" class="action-btn">[ MOBILITY FLOW ]</button>
+                        </form>
+                    </div>
+                </div>
+            {% endif %}
 
             <div class="action-row">
                 <a href="{% url 'add_quest' %}" class="action-btn">+ Add quest</a>

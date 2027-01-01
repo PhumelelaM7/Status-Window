@@ -46,6 +46,16 @@
         </p>
 
         {% if briefing.quests_unlocked %}
+            <div class="briefing-block briefing-training">
+                <p class="briefing-kicker">TODAY'S WORKOUT</p>
+                {% if briefing.workout.rest_day and not briefing.workout.present %}
+                    <p class="briefing-copy">Rest day</p>
+                {% elif briefing.workout.present %}
+                    <p class="briefing-copy">{{ briefing.workout.time_label }} {{ briefing.workout.title }} · {{ briefing.workout.exercise_count }} exercise{{ briefing.workout.exercise_count|pluralize }}</p>
+                {% else %}
+                    <p class="briefing-copy">{{ briefing.workout.prompt }}</p>
+                {% endif %}
+            </div>
             <div class="briefing-block">
                 <p class="briefing-kicker">TODAY'S QUESTS</p>
                 <p class="briefing-copy">{{ briefing.quests.summary }}</p>
@@ -72,6 +82,8 @@
         <div class="briefing-block">
             <p class="briefing-kicker">STREAK</p>
             <p class="briefing-copy">{{ briefing.streak_label }}</p>
+            <p class="briefing-kicker">TRAINING STREAK</p>
+            <p class="briefing-copy">{{ briefing.training_streak_label }}</p>
             {% if briefing.penalty_frozen %}
                 <p class="briefing-penalty">{{ briefing.penalty_line }}</p>
             {% endif %}

@@ -88,10 +88,25 @@ def award_progress(user, points=0, xp=0):
     return profile
 
 
+# Guards against activate_restriction -> get_active_restriction recursion
+# while a missed workout is opening the Penalty Zone.
+_APPLYING_MISSED_WORKOUTS = set()
+
+
 def get_active_restriction(user):
     """Return the user's active restriction, auto-clearing expiry first."""
 
     expire_restrictions(user)
+    user_id = getattr(user, "pk", None)
+    if user_id is not None and user_id not in _APPLYING_MISSED_WORKOUTS:
+        _APPLYING_MISSED_WORKOUTS.add(user_id)
+        try:
+            # Missed workout quests reuse this same Penalty Zone path.
+            from quests.workouts import apply_missed_workout_penalties
+
+            apply_missed_workout_penalties(user)
+        finally:
+            _APPLYING_MISSED_WORKOUTS.discard(user_id)
     return (
         RestrictionState.objects.filter(user=user, is_active=True)
         .order_by("-created_at", "-id")
@@ -345,6 +360,9 @@ def _history_messages(user):
     for row in SenseiMessage.sliding_window(user):
         if row.role in {SenseiMessage.ROLE_USER, SenseiMessage.ROLE_ASSISTANT}:
             history.append({"role": row.role, "content": row.content})
+    from quests.workouts import workout_chat_facts
+
+    status_line = f"{status_line} {workout_chat_facts(user)}"
     return build_chat_messages(
         "signed_in",
         history=history,

@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from quests.models import DaySchedule, Quest
 from quests.scheduling import compute_schedule
+from quests.workouts import briefing_workout_facts
 
 from .client import complete_briefing
 from .models import MorningBriefing
@@ -204,7 +205,8 @@ def build_focus_messages(user, today, quests_unlocked, quest_info, streak, penal
     )
     user_msg = (
         f"Write today's focus line. Date: {today.isoformat()}. "
-        f"{quest_line} Streak: {streak}. {penalty_line}"
+        f"{quest_line} Streak: {streak}. {penalty_line} "
+        "Working out is the backbone of consistency."
     )
     return [
         {"role": "system", "content": system},
@@ -276,6 +278,15 @@ def build_briefing_payload(user, return_notice=None, today=None, now=None):
     quests_unlocked = feature_unlocked(user, FEATURE_TODAY)
     quest_info = quest_briefing(user, today) if quests_unlocked else None
     streak = current_streak(user, today)
+    workout = briefing_workout_facts(user, today) if quests_unlocked else {
+        "present": False,
+        "rest_day": False,
+        "prompt": "",
+        "title": "",
+        "time_label": "",
+        "exercise_count": 0,
+        "streak": 0,
+    }
     restriction = get_active_restriction(user)
     penalty_frozen = rank_progress_frozen(user)
     focus_line, used_fallback = cached_focus_line(
@@ -302,6 +313,9 @@ def build_briefing_payload(user, return_notice=None, today=None, now=None):
         "quests": quest_info,
         "streak": streak,
         "streak_label": streak_days_label(streak),
+        "workout": workout,
+        "training_streak": workout["streak"],
+        "training_streak_label": streak_days_label(workout["streak"]),
         "penalty_frozen": penalty_frozen,
         "penalty_line": penalty_line,
         "focus_line": focus_line,

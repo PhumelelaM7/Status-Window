@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ quest.title }} — Status Window{% endblock %}
+
+{% block content %}
+{% if messages %}
+    {% for message in messages %}
+        <p class="flash-message">{{ message }}</p>
+    {% endfor %}
+{% endif %}
+
+<div class="hud-frame">
+    <span class="hud-corners" aria-hidden="true"></span>
+    <p class="hud-title">{% if quest.is_workout %}[ WORKOUT QUEST ]{% else %}[ QUEST ]{% endif %}</p>
+    <div class="auth-rule"></div>
+    <p class="quest-detail-title">{{ quest.title }}</p>
+    <p class="quest-meta">
+        {{ quest.scheduled_date|date:"M. j, Y" }}
+        · {{ quest.duration_minutes }} min
+        · {{ quest.get_category_display }}
+        {% if quest.is_completed %}· complete{% endif %}
+    </p>
+    <p class="quest-detail-actions">
+        <a href="{% url 'edit_quest' quest.id %}">[ EDIT ]</a>
+        <a href="{% url 'today_schedule_dated' quest.scheduled_date.year quest.scheduled_date.month quest.scheduled_date.day %}">[ TODAY ]</a>
+    </p>
+</div>
+
+{% if quest.is_workout %}
+    <div class="hud-frame workout-board">
+        <span class="hud-corners" aria-hidden="true"></span>
+        <p class="hud-title">[ EXERCISES {{ workout_done }}/{{ workout_total }} ]</p>
+        <div class="auth-rule"></div>
+        {% for item in workout_items %}
+            <div class="exercise-row {% if item.is_done %}done{% endif %}">
+                <form method="post"
+                      action="{% url 'toggle_quest_exercise' quest.id item.id %}"
+                      class="quest-check-form">
+                    {% csrf_token %}
+                    <button type="submit"
+                            class="quest-check {% if item.is_done %}done{% endif %}"
+                            aria-label="{% if item.is_done %}Mark {{ item.exercise.name }} incomplete{% else %}Mark {{ item.exercise.name }} done{% endif %}">
+                        {% if item.is_done %}✓{% endif %}
+                    </button>
+                </form>
+                <a class="exercise-row-link" href="{% url 'exercise_card' quest.id item.id %}">
+                    {% if item.exercise.has_image %}
+                        <img class="exercise-thumb"
+                             src="{% static item.exercise.image_path %}"
+                             alt="">
+                    {% else %}
+                        <span class="exercise-thumb exercise-placeholder" aria-hidden="true">
+                            <span class="exercise-glyph">{{ item.exercise.category_glyph }}</span>
+                        </span>
+                    {% endif %}
+                    <span class="exercise-row-copy">
+                        <span class="exercise-row-name">{{ item.exercise.name }}</span>
+                        <span class="exercise-muscles">{{ item.exercise.primary_muscles }}</span>
+                        <span class="exercise-dose">{{ item.dose_label }} · rest {{ item.exercise.rest_seconds }}s</span>
+                    </span>
+                </a>
+            </div>
+        {% empty %}
+            <p class="category-empty">No exercises linked yet.</p>
+        {% endfor %}
+    </div>
+
+    {% if not quest.is_completed and not quest.is_failed %}
+        <form method="post" action="{% url 'toggle_quest_complete' quest.id %}">
+            {% csrf_token %}
+            {% if workout_ready %}
+                <button type="submit" class="btn-block">[ COMPLETE WORKOUT ]</button>
+            {% else %}
+                <button type="submit" class="btn-block" disabled>
+                    Tick every exercise to complete
+                </button>
+            {% endif %}
+        </form>
+    {% endif %}
+{% endif %}
+{% endblock %}

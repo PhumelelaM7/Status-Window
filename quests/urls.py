@@ -10,6 +10,31 @@ urlpatterns = [
         name="today_schedule_dated",
     ),
     path("add/", views.add_quest, name="add_quest"),
+    path(
+        "mobility-session/",
+        views.start_mobility_session,
+        name="start_mobility_session",
+    ),
+    path(
+        "quest/<int:quest_id>/",
+        views.quest_detail,
+        name="quest_detail",
+    ),
+    path(
+        "quest/<int:quest_id>/edit/",
+        views.edit_quest,
+        name="edit_quest",
+    ),
+    path(
+        "quest/<int:quest_id>/exercise/<int:item_id>/",
+        views.exercise_card,
+        name="exercise_card",
+    ),
+    path(
+        "quest/<int:quest_id>/exercise/<int:item_id>/toggle/",
+        views.toggle_quest_exercise,
+        name="toggle_quest_exercise",
+    ),
     path("clear-day/", views.clear_day, name="clear_day"),
     path(
         "quest/<int:quest_id>/toggle-complete/",

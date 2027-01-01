@@ -1,0 +1,39 @@
+<!-- Workout picker: library exercises with per-row sets and reps. -->
+<div class="workout-picker">
+    <p class="field-label">WORKOUT EXERCISES</p>
+    <p class="workout-picker-help">Tick Workout quest above, then choose the movements. Workout quests always count as Essential.</p>
+    {% for row in exercise_rows %}
+        <label class="workout-pick-row">
+            <input type="checkbox"
+                   name="exercise_ids"
+                   value="{{ row.exercise.id }}"
+                   {% if row.selected %}checked{% endif %}>
+            <span class="workout-pick-name">
+                <span class="exercise-glyph" aria-hidden="true">{{ row.exercise.category_glyph }}</span>
+                {{ row.exercise.name }}
+            </span>
+            <span class="workout-pick-dose">
+                <input type="number"
+                       name="sets_{{ row.exercise.id }}"
+                       min="1"
+                       value="{{ row.sets }}"
+                       aria-label="{{ row.exercise.name }} sets">
+                {% if row.exercise.default_seconds %}
+                    <input type="number"
+                           name="seconds_{{ row.exercise.id }}"
+                           min="1"
+                           value="{{ row.seconds }}"
+                           aria-label="{{ row.exercise.name }} seconds">
+                    <span>sec</span>
+                {% else %}
+                    <input type="number"
+                           name="reps_{{ row.exercise.id }}"
+                           min="1"
+                           value="{{ row.reps }}"
+                           aria-label="{{ row.exercise.name }} reps">
+                    <span>reps</span>
+                {% endif %}
+            </span>
+        </label>
+    {% endfor %}
+</div>
