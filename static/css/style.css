@@ -1293,6 +1293,41 @@ a.report-complete-link {
     animation: rise-in 0.34s ease-out both;
 }
 
+.proof-section {
+    margin: 8px 0 12px;
+}
+
+.proof-hint,
+.proof-nudge,
+.proof-bonus {
+    color: var(--muted);
+}
+
+.proof-bonus,
+.proof-nudge {
+    color: var(--gold);
+}
+
+.proof-archive-card {
+    margin-bottom: 14px;
+}
+
+.proof-archive-meta {
+    color: var(--muted);
+}
+
+.proof-archive-thumb {
+    display: block;
+    width: 100%;
+    max-height: 180px;
+    object-fit: cover;
+    border: 1px solid var(--cyan-dim);
+}
+
+.proof-archive-snippet {
+    color: var(--text);
+}
+
 /* ===== Bottom nav ===== */
 
 .bottom-nav {
@@ -3984,7 +4019,9 @@ a.quest-title {
     .training-prompt,
     .exercise-card,
     .report-window,
-    .report-window.panel-rise {
+    .report-window.panel-rise,
+    .proof-archive-card,
+    .proof-archive-card.panel-rise {
         animation: none !important;
         opacity: 1;
         transform: none;

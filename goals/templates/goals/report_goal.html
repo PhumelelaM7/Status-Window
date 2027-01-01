@@ -48,6 +48,15 @@
                     {{ form.text }}
                     {{ form.text.errors }}
                 </p>
+                <div class="proof-section">
+                    <p class="hud-title">[ PROOF ]</p>
+                    <p class="mitoshi-line">Proof is your record. In time it will speak for you.</p>
+                    {% if goal.is_major %}
+                        <p class="proof-hint">A photo, screenshot, certificate, commit or link. Required for this major goal. It strengthens your judgment and is kept in your Proof Archive.</p>
+                    {% else %}
+                        <p class="proof-hint">A photo, screenshot, certificate, commit or link. Optional for this goal, but it strengthens your judgment and is kept in your Proof Archive.</p>
+                    {% endif %}
+                </div>
                 <p>
                     {{ form.proof_image.label_tag }}
                     {{ form.proof_image }}

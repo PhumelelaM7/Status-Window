@@ -197,12 +197,18 @@ class GoalCompletionReportTests(TestCase):
         self.assertTrue(self.goal.is_completed)
         self.assertFalse(self.goal.is_active)
         audience = ThothAudience.objects.get(goal=self.goal)
-        self.assertRedirects(response, reverse("thoth_audience", args=[audience.id]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "PASS")
+        self.assertContains(
+            response,
+            "Passed. Next time, bring proof for your archive and +15 XP.",
+        )
         self.user.profile.refresh_from_db()
         self.assertEqual(self.user.profile.points, start_points + 50)
         self.assertGreaterEqual(self.user.profile.xp, start_xp + 50)
         report = GoalCompletionReport.objects.get(goal=self.goal)
         self.assertEqual(report.verdict, "pass")
+        self.assertEqual(report.proof_bonus_xp, 0)
         history = self.client.get(reverse("goal_detail", args=[self.goal.id]))
         # Pending audience middleware may redirect; accept the decree first.
         if history.status_code == 302:
@@ -237,7 +243,8 @@ class GoalCompletionReportTests(TestCase):
         later = self.submit(text=PASS_REPORT)
         self.goal.refresh_from_db()
         self.assertTrue(self.goal.is_completed)
-        self.assertEqual(later.status_code, 302)
+        self.assertEqual(later.status_code, 200)
+        self.assertContains(later, "PASS")
 
     def test_fail_then_second_fail_opens_penalty_zone(self):
         fail_payload = json.dumps({
@@ -382,3 +389,130 @@ class GoalCompletionReportTests(TestCase):
         foreign = age_goal(make_goal(self.other, title="Secret goal"))
         response = self.client.get(self.report_url(foreign))
         self.assertEqual(response.status_code, 404)
+
+    def test_proof_bonus_awarded_on_pass_only(self):
+        start_xp = self.user.profile.xp
+        passed = self.submit(proof_url="https://example.com/finish-line")
+        self.assertEqual(passed.status_code, 302)
+        report = GoalCompletionReport.objects.get(goal=self.goal)
+        self.assertEqual(report.verdict, "pass")
+        self.assertEqual(report.proof_bonus_xp, 15)
+        self.user.profile.refresh_from_db()
+        self.assertGreaterEqual(self.user.profile.xp, start_xp + 50 + 15)
+        audience = ThothAudience.objects.get(goal=self.goal)
+        page = self.client.get(reverse("thoth_audience", args=[audience.id]))
+        self.assertContains(page, "Proof bonus: +15 XP")
+
+        partial_goal = age_goal(make_goal(self.user, title="Partial with proof"))
+        before_partial = self.user.profile.xp
+        partial = self.submit(
+            goal=partial_goal,
+            text=SHORT_BUT_VALID,
+            proof_url="https://example.com/partial",
+        )
+        self.assertContains(partial, "PARTIAL")
+        self.assertNotContains(partial, "Proof bonus")
+        partial_report = GoalCompletionReport.objects.get(goal=partial_goal)
+        self.assertEqual(partial_report.proof_bonus_xp, 0)
+        self.user.profile.refresh_from_db()
+        self.assertEqual(self.user.profile.xp, before_partial + 10)
+
+        fail_goal = age_goal(make_goal(self.user, title="Fail with proof"))
+        fail_payload = json.dumps({
+            "reply": "This report does not match the oath.",
+            "proposed_actions": [],
+            "judgment_verdict": "fail",
+            "confidence": 0.9,
+            "reason": "The report does not show the goal was done.",
+            "missing": "",
+        })
+        before_fail = self.user.profile.xp
+        with override_settings(GROQ_API_KEY="test-key"):
+            with patch("sensei.client.call_groq", return_value=fail_payload):
+                failed = self.submit(
+                    goal=fail_goal,
+                    proof_url="https://example.com/fail",
+                )
+        self.assertContains(failed, "FAIL")
+        self.assertNotContains(failed, "Proof bonus")
+        fail_report = GoalCompletionReport.objects.get(goal=fail_goal)
+        self.assertEqual(fail_report.proof_bonus_xp, 0)
+        self.user.profile.refresh_from_db()
+        self.assertEqual(self.user.profile.xp, before_fail)
+
+    def test_proof_bonus_reversed_when_goal_is_uncompleted(self):
+        self.submit(proof_url="https://docs.example.com/commit")
+        audience = ThothAudience.objects.get(goal=self.goal)
+        self.client.post(reverse("thoth_accept", args=[audience.id]))
+        self.user.profile.refresh_from_db()
+        xp_after = self.user.profile.xp
+        undo = self.client.post(reverse("toggle_goal_complete", args=[self.goal.id]))
+        self.assertRedirects(undo, reverse("goal_detail", args=[self.goal.id]))
+        self.user.profile.refresh_from_db()
+        self.assertEqual(self.user.profile.xp, xp_after - 50 - 15)
+
+    def test_proof_archive_lists_owner_reports_only(self):
+        empty = self.client.get(reverse("proof_archive"))
+        self.assertEqual(empty.status_code, 200)
+        self.assertContains(empty, "[ PROOF ARCHIVE ]")
+        self.assertContains(empty, "Your Proof Archive is empty")
+
+        self.submit(proof_url="https://github.com/example/status-window/commit/abc")
+        audience = ThothAudience.objects.get(goal=self.goal)
+        self.client.post(reverse("thoth_accept", args=[audience.id]))
+        mine = self.client.get(reverse("proof_archive"))
+        self.assertContains(mine, self.goal.title)
+        self.assertContains(mine, "PASS")
+        self.assertContains(mine, "github.com")
+        self.assertContains(mine, PASS_REPORT[:40])
+
+        GoalCompletionReport.objects.create(
+            user=self.other,
+            goal=age_goal(make_goal(self.other, title="Secret proof goal")),
+            text=PASS_REPORT,
+            proof_url="https://secret.example/proof",
+            verdict=GoalCompletionReport.VERDICT_PASS,
+        )
+        hidden = self.client.get(reverse("proof_archive"))
+        self.assertNotContains(hidden, "Secret proof goal")
+        self.assertNotContains(hidden, "secret.example")
+
+        self.client.logout()
+        self.client.login(username="othergoal", password="test-pass-123")
+        theirs = self.client.get(reverse("proof_archive"))
+        self.assertContains(theirs, "Secret proof goal")
+        self.assertNotContains(theirs, self.goal.title)
+
+        goals_page = self.client.get(reverse("goal_list"))
+        self.assertContains(goals_page, "Proof Archive")
+        status = self.client.get(reverse("profile"))
+        self.assertContains(status, "Proof Archive")
+
+    def test_nudge_shown_only_on_pass_without_proof(self):
+        no_proof = self.submit()
+        self.assertContains(
+            no_proof,
+            "Passed. Next time, bring proof for your archive and +15 XP.",
+        )
+
+        with_proof_goal = age_goal(make_goal(self.user, title="Pass with proof"))
+        with_proof = self.submit(
+            goal=with_proof_goal,
+            proof_url="https://example.com/done",
+        )
+        self.assertEqual(with_proof.status_code, 302)
+        audience = ThothAudience.objects.get(goal=with_proof_goal)
+        self.client.post(reverse("thoth_accept", args=[audience.id]))
+        thoth = self.client.get(reverse("thoth_audience", args=[audience.id]))
+        self.assertNotContains(
+            thoth,
+            "Passed. Next time, bring proof for your archive and +15 XP.",
+        )
+
+        partial_goal = age_goal(make_goal(self.user, title="Partial no proof"))
+        partial = self.submit(goal=partial_goal, text=SHORT_BUT_VALID)
+        self.assertContains(partial, "PARTIAL")
+        self.assertNotContains(
+            partial,
+            "Passed. Next time, bring proof for your archive and +15 XP.",
+        )

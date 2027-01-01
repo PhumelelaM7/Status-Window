@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Proof Archive — Status Window{% endblock %}
+
+{% block content %}
+    <div class="hud-frame">
+        <span class="hud-corners" aria-hidden="true"></span>
+        <p class="hud-title">[ PROOF ARCHIVE ]</p>
+        <div class="auth-rule"></div>
+        <p class="mitoshi-line">Proof is your record. In time it will speak for you.</p>
+    </div>
+
+    {% if reports %}
+        <div class="proof-archive-list">
+            {% for report in reports %}
+                <article class="hud-frame proof-archive-card panel-rise">
+                    <span class="hud-corners" aria-hidden="true"></span>
+                    <p class="hud-title">{{ report.goal.title }}</p>
+                    <div class="auth-rule"></div>
+                    <p class="proof-archive-meta">
+                        {{ report.created_at|date:"Y-m-d H:i" }}
+                        · <span class="verdict-stamp verdict-stamp-{{ report.verdict }}">{{ report.verdict|upper }}</span>
+                    </p>
+                    {% if report.proof_image %}
+                        <p class="proof-archive-thumb-wrap">
+                            <img class="proof-archive-thumb"
+                                 src="{{ report.proof_image.url }}"
+                                 alt="Proof for {{ report.goal.title }}">
+                        </p>
+                    {% endif %}
+                    {% if report.proof_url %}
+                        <p class="proof-archive-domain">
+                            <a href="{{ report.proof_url }}">{{ report.proof_domain }}</a>
+                        </p>
+                    {% endif %}
+                    <p class="proof-archive-snippet">{{ report.text_snippet }}</p>
+                    <p><a href="{% url 'goal_detail' report.goal.id %}">Open goal</a></p>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="hud-frame proof-archive-empty">
+            <span class="hud-corners" aria-hidden="true"></span>
+            <p class="hud-title">[ SYSTEM ]</p>
+            <div class="auth-rule"></div>
+            <p>Your Proof Archive is empty. When you report a finished goal, attach a photo, screenshot, certificate, commit or link. Those records stay here, and a passing report with proof earns +15 XP.</p>
+            <p><a href="{% url 'goal_list' %}">Go to goals</a></p>
+        </div>
+    {% endif %}
+
+    <p><a class="page-back" href="{% url 'goal_list' %}">← Back to all goals</a></p>
+{% endblock %}

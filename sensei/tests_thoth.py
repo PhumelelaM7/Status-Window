@@ -92,6 +92,7 @@ class ThothAudienceFlowTests(TestCase):
                     "finished in 32 minutes, and logged the split times in my notes. "
                     "The success definition was to finish without walking."
                 ),
+                "proof_url": "https://example.com/run-5km",
             },
         )
 
@@ -164,7 +165,7 @@ class ThothAudienceFlowTests(TestCase):
         expected_bonus = thoth_xp_for(3)
         self.assertEqual(expected_bonus, THOTH_XP_BASE + 30)
         self.assertEqual(audience.xp_awarded, expected_bonus)
-        self.assertEqual(self.user.profile.xp, start_xp + 50 + expected_bonus)
+        self.assertEqual(self.user.profile.xp, start_xp + 50 + 15 + expected_bonus)
         self.assertEqual(audience.xp_line(), f"+{expected_bonus} XP")
 
     def test_frozen_xp_lifts_penalty_instead_of_awarding_xp(self):

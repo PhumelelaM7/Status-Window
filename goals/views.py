@@ -144,7 +144,10 @@ def report_goal_complete(request, goal_id):
                     honesty=form.cleaned_data.get("honesty"),
                 )
                 report = GoalCompletionReport.objects.get(id=result["report_id"])
-                if result["verdict"] == GoalCompletionReport.VERDICT_PASS:
+                if (
+                    result["verdict"] == GoalCompletionReport.VERDICT_PASS
+                    and result.get("proof_present")
+                ):
                     if result["audience_id"] and result["audience_unseen"]:
                         return redirect(
                             "thoth_audience", audience_id=result["audience_id"]
@@ -194,5 +197,30 @@ def toggle_goal_complete(request, goal_id):
     from sensei.services import GOAL_COMPLETE_XP, award_progress
 
     request.user.profile.adjust_points(-50)
-    award_progress(request.user, xp=-GOAL_COMPLETE_XP)
+    bonus = 0
+    last_pass = (
+        goal.completion_reports.filter(verdict=GoalCompletionReport.VERDICT_PASS)
+        .order_by("-created_at", "-id")
+        .first()
+    )
+    if last_pass:
+        bonus = last_pass.proof_bonus_xp or 0
+    award_progress(request.user, xp=-(GOAL_COMPLETE_XP + bonus))
     return redirect("goal_detail", goal_id=goal.id)
+
+
+@require_feature(FEATURE_GOALS)
+def proof_archive(request):
+    """List this hunter's reports that include proof, newest first."""
+
+    reports = (
+        GoalCompletionReport.objects.filter(user=request.user)
+        .select_related("goal")
+        .order_by("-created_at", "-id")
+    )
+    proof_reports = [row for row in reports if row.proof_present]
+    return render(
+        request,
+        "goals/proof_archive.html",
+        {"reports": proof_reports},
+    )

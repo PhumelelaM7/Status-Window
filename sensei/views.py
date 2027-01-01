@@ -264,6 +264,15 @@ def thoth_audience(request, audience_id):
         from django.http import Http404
 
         raise Http404("Audience not found.")
+    proof_bonus_xp = 0
+    if audience.goal_id:
+        last_pass = (
+            audience.goal.completion_reports.filter(verdict="pass")
+            .order_by("-created_at", "-id")
+            .first()
+        )
+        if last_pass:
+            proof_bonus_xp = last_pass.proof_bonus_xp or 0
     return render(
         request,
         "sensei/thoth_audience.html",
@@ -271,6 +280,7 @@ def thoth_audience(request, audience_id):
             "audience": audience,
             "mitoshi_handoff": MITOSHI_HANDOFF,
             "play_entrance": not audience.seen,
+            "proof_bonus_xp": proof_bonus_xp,
         },
     )
 

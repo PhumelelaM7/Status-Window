@@ -20,6 +20,9 @@
             {% if hall_of_thoth %}
                 <p class="status-hall-link"><a href="{% url 'thoth_hall' %}">View Hall of Thoth</a></p>
             {% endif %}
+            {% if unlocks.goals %}
+                <p class="status-hall-link"><a href="{% url 'proof_archive' %}">Proof Archive</a></p>
+            {% endif %}
         </div>
         <div class="status-streak">
             <p class="status-label">STREAK</p>

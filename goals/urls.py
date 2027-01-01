@@ -5,6 +5,7 @@ from . import views
 urlpatterns = [
     path("goals/", views.goal_list, name="goal_list"),
     path("goals/add/", views.add_goal, name="add_goal"),
+    path("goals/proof/", views.proof_archive, name="proof_archive"),
     path("goals/<int:goal_id>/", views.goal_detail, name="goal_detail"),
     path("goals/<int:goal_id>/edit/", views.edit_goal, name="edit_goal"),
     path(

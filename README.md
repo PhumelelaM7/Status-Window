@@ -50,7 +50,8 @@ Design guardrails: a streak is a measurement, not the objective. A missed quest 
 - **Fire-ring countdown** (days remaining, deadline today, or days overdue).
 - Goal detail page lists linked quests, with an **Unlink** button (the quest stays on its day).
 - **Complete** opens **Report to Mitoshi**. The goal stays open until Mitoshi passes the report. Un-completing still reverses the 50 points and XP.
-- A report needs a specific write-up (40–1500 characters). Proof is an optional JPEG/PNG/WebP image (max 3 MB, checked by file content) and/or a URL. **Major** goals require proof.
+- A report needs a specific write-up (40–1500 characters). Proof is an optional JPEG/PNG/WebP image (max 3 MB, checked by file content) and/or a URL. **Major** goals require proof. A passing report with proof earns a **Proof bonus** of +15 XP, reversed if the goal is un-completed.
+- **Proof Archive** at `/goals/proof/` lists the owner's reports that include proof.
 - Linked quests must be at least 70% complete, and the goal must be at least 24 hours old, before a report is accepted.
 - A **pass** awards the existing 50 points and XP and opens the Audience with Thoth. A **partial** leaves the goal open, awards +10 XP, and allows another report after 1 hour. A **fail** awards nothing. A second fail on the same goal within 7 days opens the Penalty Zone. The honesty checkbox (“I did not fully finish this goal”) caps the verdict at partial.
 - Report history is shown on the goal detail page.
@@ -165,6 +166,7 @@ Open `http://127.0.0.1:8000/`. Sign up at `/accounts/signup/` or log in at `/acc
 | `/quest/<id>/reschedule/` | Reschedule date and time |
 | `/goals/`, `/goals/add/`, `/goals/<id>/`, `/goals/<id>/edit/` | Goal list, create, detail, edit |
 | `/goals/<id>/report/` | Report to Mitoshi (goal completion) |
+| `/goals/proof/` | Proof Archive |
 | `/accounts/login/`, `/accounts/signup/` | Authentication |
 | `/sensei/` | Mitoshi Sensei HUD, chat, judgment, Penalty Zone |
 | `/sensei/status/` | JSON hunter status and restriction snapshot |

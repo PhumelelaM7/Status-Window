@@ -26,6 +26,9 @@ FAIL_WINDOW = timedelta(days=7)
 # Honest-attempt XP for a partial report. Django applies this, never the LLM.
 PARTIAL_ATTEMPT_XP = 10
 
+# Extra XP when a passing report includes an image or a URL.
+PROOF_BONUS_XP = 15
+
 # Late-night window in the hunter's local timezone (Africa/Johannesburg).
 LATE_NIGHT_START = time(23, 30)
 LATE_NIGHT_END = time(23, 59, 59)

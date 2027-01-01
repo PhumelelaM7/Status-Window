@@ -579,6 +579,10 @@ def _goal_completion_prompt(goal, report_text, proof_meta, stats, flags, honesty
         "GOAL COMPLETION JUDGMENT. You guard the door to your master Thoth. "
         "Judge this hunter's report. Ask for specifics. Vague, generic, or "
         "copy-paste reports are partial, never pass. "
+        "Treat attached proof as strengthening evidence: a photo, screenshot, "
+        "certificate, commit, or link makes a specific report stronger. "
+        "Proof never replaces a vague report, and missing proof alone does "
+        "not fail a specific report on a non-major goal. "
         "Return judgment_verdict as pass, partial, or fail, a short reason, "
         "and for partial a missing line naming what is still needed. "
         "Never set points or XP. "
@@ -624,6 +628,7 @@ def judge_goal_completion(
 
     from goals.completion import (
         PARTIAL_ATTEMPT_XP,
+        PROOF_BONUS_XP,
         compute_pattern_flags,
         fallback_goal_verdict,
         linked_quest_stats,
@@ -702,6 +707,7 @@ def judge_goal_completion(
     audience = None
     points_delta = 0
     xp_delta = 0
+    proof_bonus_xp = 0
 
     if verdict == GoalCompletionReport.VERDICT_PASS:
         goal.is_completed = True
@@ -709,6 +715,11 @@ def judge_goal_completion(
         goal.save(update_fields=["is_completed", "is_active"])
         points_delta = 50
         xp_delta = GOAL_COMPLETE_XP
+        if proof_present:
+            proof_bonus_xp = PROOF_BONUS_XP
+            xp_delta += proof_bonus_xp
+            report.proof_bonus_xp = proof_bonus_xp
+            report.save(update_fields=["proof_bonus_xp"])
         award_progress(user, points=points_delta, xp=xp_delta)
         from .thoth import grant_audience
 
@@ -751,6 +762,11 @@ def judge_goal_completion(
         "honesty_admitted": honesty,
         "points_delta": points_delta,
         "xp_delta": xp_delta,
+        "proof_bonus_xp": proof_bonus_xp,
+        "proof_present": proof_present,
+        "proof_nudge": (
+            verdict == GoalCompletionReport.VERDICT_PASS and not proof_present
+        ),
         "restriction_active": bool(restriction),
         "audience_id": audience.id if audience else None,
         "audience_unseen": bool(audience and not audience.seen),

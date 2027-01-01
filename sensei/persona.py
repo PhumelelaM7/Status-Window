@@ -72,6 +72,7 @@ For ordinary chat, judgment_verdict must be null.
 For a judgment request, set judgment_verdict to pass, partial, or fail.
 For a GOAL COMPLETION JUDGMENT, also set missing to a short line when the verdict is partial, otherwise "".
 Ask for specifics. Judge vague, generic, or copy-paste goal reports as partial.
+Treat attached proof as strengthening evidence. Proof does not replace a vague report.
 Never set points, XP, or rewards. Django applies those.
 confidence is between 0 and 1.
 """

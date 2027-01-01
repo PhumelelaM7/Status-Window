@@ -103,7 +103,7 @@
                     {% if not unlocks.today %}<span class="nav-lock">LOCK</span>{% endif %}
                 </a>
                 <a href="{% url 'goal_list' %}"
-                   class="{% if url_name == 'goal_list' or url_name == 'add_goal' or url_name == 'goal_detail' or url_name == 'edit_goal' or url_name == 'report_goal_complete' %}active{% endif %}{% if not unlocks.goals %} locked{% endif %}"
+                   class="{% if url_name == 'goal_list' or url_name == 'add_goal' or url_name == 'goal_detail' or url_name == 'edit_goal' or url_name == 'report_goal_complete' or url_name == 'proof_archive' %}active{% endif %}{% if not unlocks.goals %} locked{% endif %}"
                    {% if not unlocks.goals %}aria-disabled="true"{% endif %}>
                     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
                         <circle cx="12" cy="12" r="8"></circle>

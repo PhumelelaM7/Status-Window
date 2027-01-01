@@ -18,7 +18,18 @@
             </div>
         </div>
         <p class="mitoshi-line">{{ report.reason }}</p>
-        {% if report.verdict == "partial" %}
+        {% if report.verdict == "pass" %}
+            <p class="sensei-help">The goal is complete. +50 points and +{{ result.xp_delta }} XP.</p>
+            {% if result.proof_bonus_xp %}
+                <p class="proof-bonus">Proof bonus: +{{ result.proof_bonus_xp }} XP</p>
+            {% endif %}
+            {% if result.proof_nudge %}
+                <p class="proof-nudge">Passed. Next time, bring proof for your archive and +15 XP.</p>
+            {% endif %}
+            {% if result.audience_id %}
+                <p><a class="complete-btn btn-block" href="{% url 'thoth_audience' result.audience_id %}">Stand before Thoth</a></p>
+            {% endif %}
+        {% elif report.verdict == "partial" %}
             <p class="report-missing"><strong>Missing:</strong> {{ report.missing }}</p>
             <p class="sensei-help">The goal stays open. An honest attempt earns +10 XP. You may report again after 1 hour.</p>
         {% elif report.verdict == "fail" %}

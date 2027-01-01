@@ -129,6 +129,12 @@
                         <span class="thoth-decree-icon" aria-hidden="true">◆</span>
                         {{ audience.xp_line }}
                     </p>
+                    {% if proof_bonus_xp %}
+                    <p class="thoth-decree-row" data-decree-row>
+                        <span class="thoth-decree-icon" aria-hidden="true">◆</span>
+                        Proof bonus: +{{ proof_bonus_xp }} XP
+                    </p>
+                    {% endif %}
                     <p class="thoth-decree-row" data-decree-row>
                         <span class="thoth-decree-icon" aria-hidden="true">⬡</span>
                         {{ audience.rank_line }}

@@ -126,6 +126,9 @@ class GoalCompletionReport(models.Model):
     reason = models.TextField(blank=True)
     missing = models.TextField(blank=True)
     used_fallback = models.BooleanField(default=False)
+    # XP actually awarded as the Proof bonus on this report. Reversed
+    # if the goal is later un-completed.
+    proof_bonus_xp = models.IntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -139,3 +142,18 @@ class GoalCompletionReport(models.Model):
         """True when this report stored an image, a URL, or both."""
 
         return bool(self.proof_image) or bool(self.proof_url)
+
+    def proof_domain(self):
+        """Hostname of the proof URL, or empty string."""
+
+        from .proof import proof_url_domain
+
+        return proof_url_domain(self.proof_url)
+
+    def text_snippet(self, limit=140):
+        """Short report text for the Proof Archive cards."""
+
+        text = (self.text or "").strip()
+        if len(text) <= limit:
+            return text
+        return text[: limit - 1].rstrip() + "..."
