@@ -43,6 +43,15 @@ from .intro import should_show_intro
 from .models import ThothAudience
 from .thoth import MITOSHI_HANDOFF, hall_unlocked, mark_audience_seen
 from .welcome import welcome_context
+from .models import SupportTicket, WaitlistSignup
+from .onboarding import (
+    accept_plan,
+    adjust_plan,
+    intake_context,
+    redo_intake,
+    save_answer,
+    skip_intake,
+)
 
 
 def _wants_json(request):
@@ -145,6 +154,7 @@ def sensei_hud(request):
             "unlock_progress": unlock_progress(request.user),
             "cultivation_line": CULTIVATION_LINE,
             **mind_training_context(request.user),
+            **intake_context(request.user),
         },
     )
 
@@ -409,4 +419,118 @@ def sensei_mind_quest(request):
         messages.success(request, f"[ SYSTEM ] Optional quest added: {quest.title}")
     else:
         messages.success(request, f"[ SYSTEM ] Optional quest already on Today: {quest.title}")
+    return redirect("sensei_hud")
+
+
+@require_GET
+def support_form(request):
+    """Simple support form linked from the ESCALATE handoff."""
+
+    return render(
+        request,
+        "sensei/support.html",
+        {"submitted": request.GET.get("sent") == "1"},
+    )
+
+
+@require_POST
+def support_submit(request):
+    """Store a SupportTicket. No email is sent."""
+
+    topic = (request.POST.get("topic") or "").strip()[:80]
+    message = (request.POST.get("message") or "").strip()
+    if not topic or not message:
+        messages.error(request, "Topic and message are required.")
+        return redirect("sensei_support")
+    SupportTicket.objects.create(
+        user=request.user if request.user.is_authenticated else None,
+        topic=topic,
+        message=message[:4000],
+    )
+    messages.success(request, "The desk has your note.")
+    return redirect("/sensei/support/?sent=1")
+
+
+@require_GET
+def waitlist_form(request):
+    """Visitor updates sign-up. Registration stays the primary action."""
+
+    if request.user.is_authenticated:
+        return redirect("sensei_hud")
+    return render(request, "sensei/waitlist.html")
+
+
+@require_POST
+def waitlist_submit(request):
+    """Store a waitlist row only when consent is ticked. No email is sent."""
+
+    if request.user.is_authenticated:
+        return redirect("sensei_hud")
+    first_name = (request.POST.get("first_name") or "").strip()[:80]
+    email = (request.POST.get("email") or "").strip()
+    consent = request.POST.get("consent") in {"1", "on", "true", "yes"}
+    if not first_name or not email:
+        messages.error(request, "First name and email are required.")
+        return redirect("sensei_waitlist")
+    if not consent:
+        messages.error(request, "Consent is required to join the updates list.")
+        return redirect("sensei_waitlist")
+    WaitlistSignup.objects.create(
+        first_name=first_name,
+        email=email,
+        consent=True,
+    )
+    messages.success(request, "You are on the updates list. Register when you are ready.")
+    return redirect("sensei_welcome")
+
+
+@login_required
+@require_POST
+def onboarding_answer(request):
+    """Store one intake answer. One question per turn."""
+
+    try:
+        save_answer(request.user, request.POST.get("answer") or "")
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    return redirect("sensei_hud")
+
+
+@login_required
+@require_POST
+def onboarding_skip(request):
+    """Skip intake. Creates no quests."""
+
+    skip_intake(request.user)
+    return redirect("sensei_hud")
+
+
+@login_required
+@require_POST
+def onboarding_accept(request):
+    """Create the proposed quests and save rest days."""
+
+    try:
+        accept_plan(request.user)
+        messages.success(request, "[ SYSTEM ] Starter plan accepted.")
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    return redirect("sensei_hud")
+
+
+@login_required
+@require_POST
+def onboarding_adjust(request):
+    """Leave the proposal and return to the last intake question."""
+
+    adjust_plan(request.user)
+    return redirect("sensei_hud")
+
+
+@login_required
+@require_GET
+def onboarding_redo(request):
+    """Reset intake from settings so the hunter can answer again."""
+
+    redo_intake(request.user)
     return redirect("sensei_hud")

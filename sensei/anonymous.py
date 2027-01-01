@@ -142,22 +142,72 @@ def chat_anonymous(request, user_text):
         _store_thread(request, thread)
         return payload
 
-    history = list(thread)
-    messages = build_chat_messages(
-        "anonymous",
-        history=history,
-        unlock_step=None,
+    from .client import groq_api_key
+    from .receptionist import (
+        deterministic_faq_reply,
+        faq_payload,
+        get_cached_faq,
+        looks_like_escalation,
+        looks_like_self_harm,
+        prepare_chat_reply,
+        redact_for_model,
+        redact_messages,
+        set_cached_faq,
+        trim_history_turns,
     )
-    raw = complete_anonymous(
-        messages + [{"role": "user", "content": text}],
-        user_text=text,
-    )
-    try:
-        payload = parse_sensei_json(raw)
-    except SenseiValidationError:
-        payload = parse_sensei_json(
-            fallback_payload(kind="anonymous", user_text=text, reason="invalid-json")
-        )
+
+    if looks_like_self_harm(text) or looks_like_escalation(text):
+        guarded = prepare_chat_reply("ESCALATE", text, mode="anonymous")
+        payload = faq_payload(guarded["reply"], reason="escalate")
+    else:
+        cached = get_cached_faq("anonymous", text)
+        if cached:
+            payload = dict(cached)
+        else:
+            faq_reply = None
+            if not groq_api_key():
+                faq_reply = deterministic_faq_reply(text, mode="anonymous")
+            if faq_reply:
+                payload = faq_payload(faq_reply, reason="faq-facts")
+            else:
+                history = trim_history_turns(thread)
+                messages = build_chat_messages(
+                    "anonymous",
+                    history=history,
+                    unlock_step=None,
+                )
+                raw = complete_anonymous(
+                    redact_messages(
+                        messages + [{"role": "user", "content": redact_for_model(text)}]
+                    ),
+                    user_text=text,
+                )
+                raw_text = (raw or "").strip()
+                if raw_text.upper() == "ESCALATE":
+                    guarded = prepare_chat_reply("ESCALATE", text, mode="anonymous")
+                    payload = faq_payload(guarded["reply"], reason="escalate")
+                else:
+                    try:
+                        payload = parse_sensei_json(raw)
+                    except SenseiValidationError:
+                        payload = parse_sensei_json(
+                            fallback_payload(
+                                kind="anonymous",
+                                user_text=text,
+                                reason="invalid-json",
+                            )
+                        )
+                    guarded = prepare_chat_reply(
+                        payload.get("reply") or "",
+                        text,
+                        mode="anonymous",
+                    )
+                    payload["reply"] = guarded["reply"]
+                    if guarded["escalate"]:
+                        payload["reason"] = "escalate"
+            reply_text = (payload.get("reply") or "").lower()
+            if payload.get("reason") != "escalate" and "try again in a minute" not in reply_text:
+                set_cached_faq("anonymous", text, payload)
 
     # Anonymous chat cannot propose mutations or judgments.
     payload["proposed_actions"] = []

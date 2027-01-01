@@ -19,4 +19,13 @@ urlpatterns = [
         views.thoth_accept,
         name="thoth_accept",
     ),
+    path("support/", views.support_form, name="sensei_support"),
+    path("support/submit/", views.support_submit, name="sensei_support_submit"),
+    path("waitlist/", views.waitlist_form, name="sensei_waitlist"),
+    path("waitlist/submit/", views.waitlist_submit, name="sensei_waitlist_submit"),
+    path("onboarding/", views.onboarding_redo, name="sensei_onboarding"),
+    path("onboarding/answer/", views.onboarding_answer, name="sensei_onboarding_answer"),
+    path("onboarding/skip/", views.onboarding_skip, name="sensei_onboarding_skip"),
+    path("onboarding/accept/", views.onboarding_accept, name="sensei_onboarding_accept"),
+    path("onboarding/adjust/", views.onboarding_adjust, name="sensei_onboarding_adjust"),
 ]

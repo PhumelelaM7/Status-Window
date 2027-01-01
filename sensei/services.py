@@ -362,6 +362,9 @@ def _history_messages(user):
     for row in SenseiMessage.sliding_window(user):
         if row.role in {SenseiMessage.ROLE_USER, SenseiMessage.ROLE_ASSISTANT}:
             history.append({"role": row.role, "content": row.content})
+    from .receptionist import trim_history_turns
+
+    history = trim_history_turns(history)
     from quests.workouts import workout_chat_facts
 
     status_line = f"{status_line} {workout_chat_facts(user)}"
@@ -426,14 +429,62 @@ def chat_with_sensei(user, user_text, confirm_action=None):
         payload["capped"] = True
         return payload
 
-    history = _history_messages(user)
-    raw = complete(
-        user,
-        history + [{"role": "user", "content": text}],
-        user_text=text,
-        kind="chat",
+    from .receptionist import (
+        deterministic_faq_reply,
+        faq_payload,
+        get_cached_faq,
+        looks_like_escalation,
+        looks_like_self_harm,
+        prepare_chat_reply,
+        redact_for_model,
+        redact_messages,
+        set_cached_faq,
     )
-    payload = _safe_parse(raw, kind="chat", user_text=text)
+
+    if looks_like_self_harm(text) or looks_like_escalation(text):
+        guarded = prepare_chat_reply("ESCALATE", text, mode="signed_in")
+        payload = faq_payload(guarded["reply"], reason="escalate")
+    else:
+        cached = get_cached_faq("signed_in", text)
+        if cached:
+            payload = dict(cached)
+        else:
+            faq_reply = None
+            from .client import groq_api_key
+
+            if not groq_api_key():
+                faq_reply = deterministic_faq_reply(text, mode="signed_in")
+            if faq_reply:
+                payload = faq_payload(faq_reply, reason="faq-facts")
+            else:
+                history = redact_messages(
+                    _history_messages(user)
+                    + [{"role": "user", "content": redact_for_model(text)}]
+                )
+                raw = complete(
+                    user,
+                    history,
+                    user_text=text,
+                    kind="chat",
+                )
+                raw_text = (raw or "").strip()
+                if raw_text.upper() == "ESCALATE":
+                    guarded = prepare_chat_reply("ESCALATE", text, mode="signed_in")
+                    payload = faq_payload(guarded["reply"], reason="escalate")
+                else:
+                    payload = _safe_parse(raw, kind="chat", user_text=text)
+                    guarded = prepare_chat_reply(
+                        payload.get("reply") or "",
+                        text,
+                        mode="signed_in",
+                    )
+                    payload["reply"] = guarded["reply"]
+                    if guarded["escalate"]:
+                        payload["reason"] = "escalate"
+                        payload["proposed_actions"] = []
+            reply_text = (payload.get("reply") or "").lower()
+            if payload.get("reason") != "escalate" and "try again in a minute" not in reply_text:
+                set_cached_faq("signed_in", text, payload)
     # Chat must never smuggle a judgment verdict into a mutation.
     payload["judgment_verdict"] = None
     SenseiMessage.objects.create(

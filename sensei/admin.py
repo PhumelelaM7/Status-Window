@@ -5,10 +5,13 @@ from .models import (
     GoalJudgment,
     MindTrainingCompletion,
     MorningBriefing,
+    OnboardingProfile,
     RestrictionState,
     SenseiMessage,
+    SupportTicket,
     ThothAudience,
     UnlockState,
+    WaitlistSignup,
 )
 
 admin.site.register(SenseiMessage)
@@ -19,3 +22,6 @@ admin.site.register(AnonymousCounselTurn)
 admin.site.register(MindTrainingCompletion)
 admin.site.register(ThothAudience)
 admin.site.register(MorningBriefing)
+admin.site.register(OnboardingProfile)
+admin.site.register(SupportTicket)
+admin.site.register(WaitlistSignup)

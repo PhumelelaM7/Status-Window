@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
+{% load sensei_extras %}
 
 {% block title %}Mitoshi — Status Window{% endblock %}
 
@@ -46,7 +47,7 @@
             {% for message in anon_thread %}
                 <div class="sensei-bubble {{ message.role }}">
                     <p class="sensei-role">{{ message.role|upper }}</p>
-                    <p>{{ message.content }}</p>
+                    <p>{{ message.content|render_mitoshi_reply }}</p>
                 </div>
             {% endfor %}
         </div>
@@ -66,6 +67,9 @@
         <a class="begin-btn welcome-register boot-stagger boot-delay-2 register-idle" href="{% url 'signup' %}">[ REGISTER ]</a>
         <p class="auth-switch boot-stagger boot-delay-3">
             <a href="{% url 'login' %}">[ I HAVE AN ACCOUNT ]</a>
+        </p>
+        <p class="auth-switch">
+            <a href="{% url 'sensei_waitlist' %}">[ UPDATES SIGN-UP ]</a>
         </p>
     </div>
 {% endblock %}

@@ -4027,3 +4027,43 @@ a.quest-title {
         transform: none;
     }
 }
+
+.intake-card,
+.plan-card,
+#support-form-card,
+#waitlist-card {
+    margin-bottom: 14px;
+}
+
+.intake-quick-answers {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 12px 0;
+}
+
+.intake-choice {
+    width: 100%;
+    text-align: left;
+}
+
+.plan-quest-list {
+    max-height: 220px;
+    overflow-y: auto;
+    margin: 10px 0 14px;
+    padding-left: 18px;
+    color: var(--muted);
+    font-size: 0.92rem;
+}
+
+.waitlist-consent {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.sensei-bubble a {
+    color: var(--cyan-bright);
+}

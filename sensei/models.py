@@ -350,6 +350,103 @@ class MorningBriefing(models.Model):
         return f"{self.user} briefing {self.date} ({seen})"
 
 
+class OnboardingProfile(models.Model):
+    """Intake answers and the proposed starter plan for one hunter.
+
+    Django writes every field. The LLM may phrase a summary, but it
+    never stores answers, quests, or rest days.
+    """
+
+    STATUS_PENDING = "pending"
+    STATUS_SKIPPED = "skipped"
+    STATUS_PROPOSED = "proposed"
+    STATUS_ACCEPTED = "accepted"
+    STATUS_CHOICES = [
+        (STATUS_PENDING, "Pending"),
+        (STATUS_SKIPPED, "Skipped"),
+        (STATUS_PROPOSED, "Proposed"),
+        (STATUS_ACCEPTED, "Accepted"),
+    ]
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="onboarding_profile",
+    )
+    main_goal = models.CharField(max_length=500, blank=True)
+    training_level = models.CharField(max_length=40, blank=True)
+    free_days_times = models.CharField(max_length=500, blank=True)
+    rest_days_text = models.CharField(max_length=500, blank=True)
+    quit_reason = models.CharField(max_length=500, blank=True)
+    current_question = models.PositiveSmallIntegerField(default=1)
+    status = models.CharField(
+        max_length=16,
+        choices=STATUS_CHOICES,
+        default=STATUS_PENDING,
+    )
+    proposed_plan = models.JSONField(blank=True, null=True)
+    plan_summary = models.TextField(blank=True)
+    quit_line = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.user} onboarding {self.status}"
+
+
+class SupportTicket(models.Model):
+    """A front-desk support note from a hunter or a visitor.
+
+    Created only when the person submits the support form. Visible
+    in admin. No email is sent.
+    """
+
+    STATUS_OPEN = "open"
+    STATUS_CLOSED = "closed"
+    STATUS_CHOICES = [
+        (STATUS_OPEN, "Open"),
+        (STATUS_CLOSED, "Closed"),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="support_tickets",
+    )
+    topic = models.CharField(max_length=80)
+    message = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(
+        max_length=16,
+        choices=STATUS_CHOICES,
+        default=STATUS_OPEN,
+    )
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        who = self.user or "anonymous"
+        return f"{who} {self.topic} ({self.status})"
+
+
+class WaitlistSignup(models.Model):
+    """Visitor updates sign-up. Consent is required. No email is sent."""
+
+    first_name = models.CharField(max_length=80)
+    email = models.EmailField()
+    consent = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.first_name} <{self.email}>"
+
+
 class AnonymousCounselTurn(models.Model):
     """One logged-out Mitoshi message, used only for IP daily caps.
 
