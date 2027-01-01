@@ -358,9 +358,11 @@ def complete_reckoning(messages, fallback_text=""):
 
     try:
         return call_groq(messages, max_tokens=120)
-    except urllib.error.HTTPError:
+    except urllib.error.HTTPError as exc:
+        _log_groq_failure(exc)
         return fallback
-    except (urllib.error.URLError, TimeoutError, ValueError, RuntimeError, OSError):
+    except (urllib.error.URLError, TimeoutError, ValueError, RuntimeError, OSError) as exc:
+        _log_groq_failure(exc)
         return fallback
 
 
