@@ -580,6 +580,12 @@ def apply_missed_workout_penalties(user, today=None, now=None):
     for quest in missed:
         end_at = workout_end_datetime(quest)
         if now > end_at:
+            from .toughness import skip_missed_workout_penalty
+
+            # Pain, numbness, or tingling means stop. Flagged leftovers
+            # never open the Penalty Zone.
+            if skip_missed_workout_penalty(quest):
+                continue
             due.append(quest)
     if not due:
         return None

@@ -215,6 +215,10 @@ class Quest(models.Model):
     # Stops a missed workout from opening the Penalty Zone twice.
     workout_penalty_applied = models.BooleanField(default=False)
 
+    # Optional One More offer. Declining stores this so the card
+    # stays closed. Declining never awards or removes XP.
+    one_more_declined = models.BooleanField(default=False)
+
     exercises = models.ManyToManyField(
         Exercise,
         through="QuestExercise",
@@ -252,7 +256,8 @@ class Quest(models.Model):
         items = self.workout_exercises.all()
         if not items.exists():
             return False
-        return not items.filter(is_done=False).exists()
+        # Pain-flagged rows may be skipped. They never block completion.
+        return not items.filter(is_done=False, pain_flagged=False).exists()
 
 
 class QuestExercise(models.Model):
@@ -273,6 +278,9 @@ class QuestExercise(models.Model):
     reps = models.PositiveIntegerField(blank=True, null=True)
     seconds = models.PositiveIntegerField(blank=True, null=True)
     is_done = models.BooleanField(default=False)
+    # Hunter-ticked pain, numbness, or tingling. Skip the movement.
+    # A pain flag never opens the Penalty Zone.
+    pain_flagged = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["order", "id"]
@@ -289,6 +297,71 @@ class QuestExercise(models.Model):
             reps=self.reps,
             seconds=self.seconds,
         )
+
+
+class OneMoreSet(models.Model):
+    """Optional extra set after a workout's listed exercises are done.
+
+    Accepting adds one set to a chosen strength exercise. Marking
+    that extra set done awards +10 XP once per workout quest.
+    """
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="one_more_sets",
+    )
+    quest = models.OneToOneField(
+        Quest,
+        on_delete=models.CASCADE,
+        related_name="one_more_set",
+    )
+    quest_exercise = models.ForeignKey(
+        QuestExercise,
+        on_delete=models.CASCADE,
+        related_name="one_more_sets",
+    )
+    is_done = models.BooleanField(default=False)
+    xp_awarded = models.IntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.quest.title} One More ({self.quest_exercise.exercise.name})"
+
+
+class HardThingFirstAward(models.Model):
+    """Once-per-day +5 XP for finishing a workout before noon local time."""
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="hard_thing_first_awards",
+    )
+    date = models.DateField()
+    quest = models.ForeignKey(
+        Quest,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="hard_thing_first_awards",
+    )
+    xp_awarded = models.IntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-date", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "date"],
+                name="unique_hard_thing_first_per_day",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.user} Hard thing first {self.date}"
 
 
 class DaySchedule(models.Model):

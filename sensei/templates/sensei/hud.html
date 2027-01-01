@@ -144,6 +144,55 @@
 </div>
 {% endif %}
 
+{% if show_reckoning %}
+<div class="hud-frame reckoning-card system-card panel-rise" id="weekly-reckoning">
+    <span class="hud-corners" aria-hidden="true"></span>
+    <p class="hud-title">[ THE RECKONING {{ reckoning_step }} / {{ reckoning_total }} ]</p>
+    <div class="auth-rule"></div>
+    {% if reckoning_question %}
+        <p class="mitoshi-line">{{ reckoning_question }}</p>
+        <form method="post" action="{% url 'sensei_reckoning_answer' %}" class="sensei-chat-form">
+            {% csrf_token %}
+            <label for="reckoning-answer">ANSWER · {{ reckoning_min_chars }} CHARACTERS MINIMUM</label>
+            <textarea id="reckoning-answer" name="answer" rows="3" required
+                      minlength="{{ reckoning_min_chars }}"
+                      placeholder="Write it plainly..."></textarea>
+            <button type="submit">[ ANSWER ]</button>
+        </form>
+    {% elif reckoning_ready_to_submit %}
+        <p class="mitoshi-line">The week is named. Submit it. Honesty still counts.</p>
+        <form method="post" action="{% url 'sensei_reckoning_submit' %}">
+            {% csrf_token %}
+            <button type="submit">[ SUBMIT THE RECKONING ]</button>
+        </form>
+    {% endif %}
+</div>
+{% elif reckoning_complete %}
+<div class="hud-frame reckoning-card panel-rise">
+    <span class="hud-corners" aria-hidden="true"></span>
+    <p class="hud-title">[ THE RECKONING ]</p>
+    <div class="auth-rule"></div>
+    <p class="mitoshi-line">{{ reckoning_complete.mitoshi_reply }}</p>
+    <p class="sensei-help">+{{ reckoning_complete.xp_awarded }} XP this week.</p>
+</div>
+{% endif %}
+
+{% if past_reckonings %}
+<details class="hud-frame reckoning-history panel-rise">
+    <summary class="hud-title">[ PAST RECKONINGS ]</summary>
+    <div class="auth-rule"></div>
+    <ul class="reckoning-history-list">
+        {% for row in past_reckonings %}
+            <li>
+                <p class="briefing-kicker">{{ row.week_start|date:"M j, Y" }}</p>
+                <p class="sensei-help">{{ row.excuses_text }}</p>
+                <p class="mitoshi-line">{{ row.mitoshi_reply }}</p>
+            </li>
+        {% endfor %}
+    </ul>
+</details>
+{% endif %}
+
 <div class="hud-frame mind-training-panel panel-rise">
     <span class="hud-corners" aria-hidden="true"></span>
     <p class="hud-title">[ MIND TRAINING ]</p>

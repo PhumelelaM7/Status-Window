@@ -21,6 +21,9 @@
         · {{ quest.get_category_display }}
         {% if quest.is_completed %}· complete{% endif %}
     </p>
+    {% if show_hard_thing_hint %}
+        <p class="hard-thing-hint">{{ hard_thing_hint }}</p>
+    {% endif %}
     <p class="quest-detail-actions">
         <a href="{% url 'edit_quest' quest.id %}">[ EDIT ]</a>
         <a href="{% url 'today_schedule_dated' quest.scheduled_date.year quest.scheduled_date.month quest.scheduled_date.day %}">[ TODAY ]</a>
@@ -32,8 +35,11 @@
         <span class="hud-corners" aria-hidden="true"></span>
         <p class="hud-title">[ EXERCISES {{ workout_done }}/{{ workout_total }} ]</p>
         <div class="auth-rule"></div>
+        {% if pain_skip_line %}
+            <p class="mitoshi-line pain-skip-line">{{ pain_skip_line }}</p>
+        {% endif %}
         {% for item in workout_items %}
-            <div class="exercise-row {% if item.is_done %}done{% endif %}">
+            <div class="exercise-row {% if item.is_done %}done{% endif %} {% if item.pain_flagged %}pain-flagged{% endif %}">
                 <form method="post"
                       action="{% url 'toggle_quest_exercise' quest.id item.id %}"
                       class="quest-check-form">
@@ -58,13 +64,70 @@
                         <span class="exercise-row-name">{{ item.exercise.name }}</span>
                         <span class="exercise-muscles">{{ item.exercise.primary_muscles }}</span>
                         <span class="exercise-dose">{{ item.dose_label }} · rest {{ item.exercise.rest_seconds }}s</span>
+                        {% if item.pain_flagged %}
+                            <span class="pain-flag-label">PAIN · skip this movement</span>
+                        {% endif %}
                     </span>
                 </a>
+                <form method="post"
+                      action="{% url 'toggle_exercise_pain' quest.id item.id %}"
+                      class="pain-flag-form">
+                    {% csrf_token %}
+                    <button type="submit"
+                            class="pain-flag {% if item.pain_flagged %}on{% endif %}"
+                            aria-pressed="{% if item.pain_flagged %}true{% else %}false{% endif %}"
+                            aria-label="{% if item.pain_flagged %}Clear pain flag on {{ item.exercise.name }}{% else %}Flag pain on {{ item.exercise.name }}{% endif %}">
+                        Pain
+                    </button>
+                </form>
             </div>
         {% empty %}
             <p class="category-empty">No exercises linked yet.</p>
         {% endfor %}
     </div>
+
+    {% if show_one_more %}
+        <div class="hud-frame one-more-card system-card" id="one-more-card">
+            <span class="hud-corners" aria-hidden="true"></span>
+            <p class="hud-title">{{ one_more_title }}</p>
+            <div class="auth-rule"></div>
+            <p class="mitoshi-line">{{ one_more_prompt }}</p>
+            <form method="post" action="{% url 'accept_one_more_set' quest.id %}" class="one-more-form">
+                {% csrf_token %}
+                <label for="one-more-item">CHOOSE THE EXERCISE</label>
+                <select id="one-more-item" name="item_id" required>
+                    {% for item in one_more_choices %}
+                        <option value="{{ item.id }}">{{ item.exercise.name }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="btn-block">[ ACCEPT ONE MORE ]</button>
+            </form>
+            <form method="post" action="{% url 'decline_one_more_set' quest.id %}">
+                {% csrf_token %}
+                <button type="submit" class="btn-ghost btn-block">[ DECLINE ]</button>
+            </form>
+        </div>
+    {% elif one_more %}
+        <div class="hud-frame one-more-card" id="one-more-active">
+            <span class="hud-corners" aria-hidden="true"></span>
+            <p class="hud-title">[ ONE MORE ]</p>
+            <div class="auth-rule"></div>
+            <p class="mitoshi-line">
+                Extra set: {{ one_more.quest_exercise.exercise.name }}.
+                {% if one_more.is_done %}
+                    Recorded.{% if one_more.xp_awarded %} +{{ one_more.xp_awarded }} XP.{% endif %}
+                {% else %}
+                    Mark it done when the set is finished.
+                {% endif %}
+            </p>
+            {% if not one_more.is_done %}
+                <form method="post" action="{% url 'complete_one_more_set' quest.id %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn-block">[ MARK ONE MORE DONE ]</button>
+                </form>
+            {% endif %}
+        </div>
+    {% endif %}
 
     {% if not quest.is_completed and not quest.is_failed %}
         <form method="post" action="{% url 'toggle_quest_complete' quest.id %}">

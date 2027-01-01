@@ -27,6 +27,15 @@ from .workouts import (
     sync_quest_exercises,
     workout_streak_for,
 )
+from .toughness import (
+    accept_one_more,
+    decline_one_more,
+    mark_one_more_done,
+    maybe_award_hard_thing_first,
+    quest_detail_context,
+    reverse_hard_thing_first,
+    toggle_pain_flag,
+)
 
 
 def _exercise_form_rows(selected_ids=None, existing_links=None, post_data=None):
@@ -107,6 +116,7 @@ def mark_quest_complete(quest, user):
     # Matching XP keeps Status rank/level in step with ordinary clears.
     from sensei.services import QUEST_COMPLETE_XP, award_progress
     award_progress(user, xp=QUEST_COMPLETE_XP)
+    maybe_award_hard_thing_first(quest, user)
     return True
 
 
@@ -394,6 +404,7 @@ def toggle_quest_complete(request, quest_id):
             request.user.profile.adjust_points(-10)
             from sensei.services import QUEST_COMPLETE_XP, award_progress
             award_progress(request.user, xp=-QUEST_COMPLETE_XP)
+            reverse_hard_thing_first(quest, request.user)
         else:
             if not mark_quest_complete(quest, request.user):
                 messages.error(
@@ -894,18 +905,17 @@ def quest_detail(request, quest_id):
 
     quest = _owned_quest(request, quest_id)
     items = list(quest.workout_items()) if quest.is_workout else []
-    done_count = sum(1 for item in items if item.is_done)
-    return render(
-        request,
-        "quests/quest_detail.html",
-        {
-            "quest": quest,
-            "workout_items": items,
-            "workout_done": done_count,
-            "workout_total": len(items),
-            "workout_ready": quest.workout_ready_to_complete(),
-        },
-    )
+    done_count = sum(1 for item in items if item.is_done or item.pain_flagged)
+    context = {
+        "quest": quest,
+        "workout_items": items,
+        "workout_done": done_count,
+        "workout_total": len(items),
+        "workout_ready": quest.workout_ready_to_complete(),
+    }
+    if quest.is_workout:
+        context.update(quest_detail_context(quest))
+    return render(request, "quests/quest_detail.html", context)
 
 
 @require_feature(FEATURE_TODAY)
@@ -978,6 +988,70 @@ def toggle_quest_exercise(request, quest_id, item_id):
     next_page = request.POST.get("next") or ""
     if next_page == "card":
         return redirect("exercise_card", quest_id=quest.id, item_id=item.id)
+    return redirect("quest_detail", quest_id=quest.id)
+
+
+@require_feature(FEATURE_TODAY)
+def toggle_exercise_pain(request, quest_id, item_id):
+    """Tick or clear the pain flag on one workout exercise.
+
+    Pain, numbness, or tingling means stop. This never opens the
+    Penalty Zone and never awards or removes XP.
+    """
+
+    if request.method != "POST":
+        return redirect("quest_detail", quest_id=quest_id)
+
+    quest = _owned_quest(request, quest_id)
+    item = get_object_or_404(QuestExercise, id=item_id, quest=quest)
+    flagged = toggle_pain_flag(item)
+    if flagged:
+        messages.info(
+            request,
+            "Pain, numbness, or tingling means stop. Skip that movement. No penalty.",
+        )
+    return redirect("quest_detail", quest_id=quest.id)
+
+
+@require_feature(FEATURE_TODAY)
+def accept_one_more_set(request, quest_id):
+    """Accept the optional One More set on a chosen exercise."""
+
+    if request.method != "POST":
+        return redirect("quest_detail", quest_id=quest_id)
+
+    quest = _owned_quest(request, quest_id)
+    row = accept_one_more(quest, request.POST.get("item_id"))
+    if row is None:
+        messages.error(request, "One More is not open for that exercise.")
+    return redirect("quest_detail", quest_id=quest.id)
+
+
+@require_feature(FEATURE_TODAY)
+def decline_one_more_set(request, quest_id):
+    """Decline One More. No XP change and no penalty."""
+
+    if request.method != "POST":
+        return redirect("quest_detail", quest_id=quest_id)
+
+    quest = _owned_quest(request, quest_id)
+    decline_one_more(quest)
+    return redirect("quest_detail", quest_id=quest.id)
+
+
+@require_feature(FEATURE_TODAY)
+def complete_one_more_set(request, quest_id):
+    """Mark the extra One More set done and award +10 XP once."""
+
+    if request.method != "POST":
+        return redirect("quest_detail", quest_id=quest_id)
+
+    quest = _owned_quest(request, quest_id)
+    row = mark_one_more_done(quest, request.user)
+    if row is None:
+        messages.error(request, "No One More set is waiting on this workout.")
+    elif row.xp_awarded:
+        messages.success(request, "One More recorded. +10 XP.")
     return redirect("quest_detail", quest_id=quest.id)
 
 

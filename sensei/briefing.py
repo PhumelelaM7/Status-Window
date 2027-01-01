@@ -5,14 +5,23 @@ write one cached focus line. A reload never calls Groq again.
 """
 
 import json
-from datetime import time
+import random
+from datetime import time, timedelta
 
 from django.urls import reverse
 from django.utils import timezone
 
+from goals.models import GoalCompletionReport
 from quests.models import DaySchedule, Quest
 from quests.scheduling import compute_schedule
-from quests.workouts import briefing_workout_facts
+from quests.workouts import (
+    briefing_workout_facts,
+    completed_workout_dates,
+    compute_workout_streak,
+    is_rest_day,
+    rest_weekdays_for,
+    workout_streak_for,
+)
 
 from .client import complete_briefing
 from .models import MorningBriefing
@@ -263,6 +272,114 @@ def cached_focus_line(user, today=None, quests_unlocked=True, quest_info=None, s
     return row.focus_line or focus, row.used_fallback
 
 
+def yesterday_missed_workout(user, today):
+    """True when yesterday held an unfinished enabled workout quest."""
+
+    yesterday = today - timedelta(days=1)
+    missed = Quest.objects.filter(
+        user=user,
+        scheduled_date=yesterday,
+        is_workout=True,
+        is_enabled=True,
+        is_completed=False,
+    )
+    if not missed.exists():
+        return False
+    # An empty rest day stays free. A workout left unfinished on a
+    # rest day still counts as a miss, matching the Penalty Zone rule.
+    if is_rest_day(user, yesterday) and not missed.exists():
+        return False
+    return True
+
+
+def peak_training_streak(user, today=None):
+    """Highest workout streak this hunter has already reached."""
+
+    today = today or timezone.localdate()
+    dates = completed_workout_dates(user)
+    rest = rest_weekdays_for(user)
+    peak = 0
+    for day in dates:
+        peak = max(peak, compute_workout_streak(dates, day, rest))
+    peak = max(peak, workout_streak_for(user, today))
+    return peak
+
+
+def remember_the_fire_needed(user, today=None):
+    """True after a missed workout, an open Penalty Zone, or a broken streak."""
+
+    today = today or timezone.localdate()
+    if yesterday_missed_workout(user, today):
+        return True
+    if get_active_restriction(user) is not None:
+        return True
+    current = workout_streak_for(user, today)
+    if current == 0 and peak_training_streak(user, today) >= 3:
+        return True
+    return False
+
+
+def _proof_pass_reports(user):
+    """Passed goal reports that stored proof, newest first."""
+
+    reports = (
+        GoalCompletionReport.objects.filter(
+            user=user,
+            verdict=GoalCompletionReport.VERDICT_PASS,
+        )
+        .select_related("goal")
+        .order_by("-created_at", "-id")
+    )
+    return [row for row in reports if row.proof_present]
+
+
+def remember_the_fire_line(user, today=None, rng=None):
+    """REMEMBER copy from a past proof, or a completed-workout count."""
+
+    today = today or timezone.localdate()
+    reports = _proof_pass_reports(user)
+    if reports:
+        picker = rng.choice if rng is not None else random.choice
+        report = picker(reports)
+        title = ""
+        if report.goal_id and report.goal is not None:
+            title = report.goal.title
+        title = title or "a finished goal"
+        when = timezone.localtime(report.created_at).date()
+        snippet = (report.text or "").strip()
+        if len(snippet) > 100:
+            snippet = snippet[:100].rstrip()
+        date_label = when.strftime("%d %b %Y")
+        line = f"You have done hard things before. {title} on {date_label}."
+        return {
+            "kicker": "REMEMBER",
+            "line": line,
+            "snippet": snippet,
+            "goal_title": title,
+            "date_label": date_label,
+            "used_proof": True,
+        }
+
+    count = Quest.objects.filter(
+        user=user,
+        is_workout=True,
+        is_completed=True,
+    ).count()
+    noun = "workout" if count == 1 else "workouts"
+    line = (
+        f"You have done hard things before. "
+        f"{count} completed {noun} already stand in the record."
+    )
+    return {
+        "kicker": "REMEMBER",
+        "line": line,
+        "snippet": "",
+        "goal_title": "",
+        "date_label": "",
+        "used_proof": False,
+    }
+
+
 def should_skip_briefing_path(path):
     """True on pages that must not open the briefing window."""
 
@@ -306,6 +423,9 @@ def build_briefing_payload(user, return_notice=None, today=None, now=None):
         penalty_line = "Penalty Zone open. XP is frozen."
         if title:
             penalty_line = f"{penalty_line} {title}."
+    remember = None
+    if remember_the_fire_needed(user, today):
+        remember = remember_the_fire_line(user, today)
     return {
         "system_line": "[ SYSTEM ] MORNING BRIEFING",
         "greeting": greeting_for_hour(now.hour),
@@ -318,6 +438,7 @@ def build_briefing_payload(user, return_notice=None, today=None, now=None):
         "training_streak_label": streak_days_label(workout["streak"]),
         "penalty_frozen": penalty_frozen,
         "penalty_line": penalty_line,
+        "remember": remember,
         "focus_line": focus_line,
         "used_fallback": used_fallback,
         "begin_url": begin_url,
