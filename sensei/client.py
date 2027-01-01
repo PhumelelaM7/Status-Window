@@ -27,17 +27,90 @@ DEFAULT_DAILY_TURN_LIMIT = 15
 REQUEST_TIMEOUT_SECONDS = 20
 # Groq's Cloudflare edge rejects Python's default urllib User-Agent with 403/1010.
 GROQ_USER_AGENT = "StatusWindow/1.0 (+https://statuswindow.pythonanywhere.com)"
+ANON_TOKEN_FLOOR = 500
+SIGNED_IN_TOKEN_FLOOR = 700
+BRIEFING_MAX_TOKENS = 300
+THOTH_MAX_TOKENS = 400
+JSON_RETRY_TOKEN_CAP = 1200
+
+
+def _http_error_body(exc):
+    """Read a Groq HTTP error body once and cache it on the exception."""
+
+    cached = getattr(exc, "_groq_error_body", None)
+    if cached is not None:
+        return cached
+    body = ""
+    try:
+        raw = exc.read() if hasattr(exc, "read") else b""
+        if isinstance(raw, bytes):
+            body = raw.decode("utf-8", errors="replace")
+        else:
+            body = str(raw or "")
+    except Exception:
+        body = ""
+    try:
+        exc._groq_error_body = body
+    except Exception:
+        pass
+    return body
+
+
+def groq_error_code(exc):
+    """Return the Groq JSON error `code` field, or empty string."""
+
+    cached = getattr(exc, "groq_error_code", None)
+    if cached is not None:
+        return cached
+    code = ""
+    body = _http_error_body(exc) if isinstance(exc, urllib.error.HTTPError) else ""
+    if body:
+        try:
+            data = json.loads(body)
+        except (TypeError, ValueError, json.JSONDecodeError):
+            data = None
+        if isinstance(data, dict):
+            err = data.get("error")
+            if isinstance(err, dict) and err.get("code"):
+                code = str(err.get("code"))
+            elif data.get("code"):
+                code = str(data.get("code"))
+    try:
+        exc.groq_error_code = code
+    except Exception:
+        pass
+    return code
 
 
 def _log_groq_failure(exc):
     """Log a Groq failure without the API key or request body."""
 
     http_code = getattr(exc, "code", None)
+    error_code = groq_error_code(exc) if isinstance(exc, urllib.error.HTTPError) else ""
+    if error_code:
+        logger.warning(
+            "Groq call failed: %s (HTTP %s) code=%s",
+            type(exc).__name__,
+            http_code if http_code is not None else "n/a",
+            error_code,
+        )
+        return
     logger.warning(
         "Groq call failed: %s (HTTP %s)",
         type(exc).__name__,
         http_code if http_code is not None else "n/a",
     )
+
+
+def _chat_fallback_json(user_text, mode):
+    """FAQ facts when they match; otherwise the busy line."""
+
+    from .receptionist import deterministic_faq_reply, faq_payload
+
+    reply = deterministic_faq_reply(user_text, mode=mode)
+    if reply:
+        return json.dumps(faq_payload(reply, reason="faq-facts"))
+    return json.dumps(fallback_payload(kind="busy", user_text=user_text))
 
 
 def groq_api_key():
@@ -235,25 +308,27 @@ def _extract_content(response_body):
     return content
 
 
-def call_groq(messages, max_tokens=None):
-    """POST messages to Groq and return the assistant content string.
+def _groq_payload(messages, max_tokens=None):
+    """Build the Groq chat payload, including gpt-oss reasoning flags."""
 
-    Raises on missing key, HTTP errors, timeouts, and malformed
-    bodies so the caller can switch to the fallback.
-    """
-
-    api_key = groq_api_key()
-    if not api_key:
-        raise RuntimeError("GROQ_API_KEY is not set.")
-
+    model = groq_model()
     payload = {
-        "model": groq_model(),
+        "model": model,
         "messages": messages,
         "temperature": 0.6,
         "response_format": {"type": "json_object"},
     }
     if max_tokens:
         payload["max_tokens"] = int(max_tokens)
+    if str(model).startswith("openai/gpt-oss"):
+        payload["reasoning_effort"] = "low"
+        payload["include_reasoning"] = False
+    return payload
+
+
+def _post_groq(api_key, payload):
+    """POST one Groq payload and return the assistant content string."""
+
     request = urllib.request.Request(
         GROQ_CHAT_URL,
         data=json.dumps(payload).encode("utf-8"),
@@ -269,24 +344,55 @@ def call_groq(messages, max_tokens=None):
     return _extract_content(body)
 
 
-def signed_in_max_tokens():
-    """Short signed-in replies keep the HUD phone-friendly."""
+def call_groq(messages, max_tokens=None):
+    """POST messages to Groq and return the assistant content string.
 
-    raw = getattr(settings, "SENSEI_CHAT_MAX_TOKENS", 280)
+    Raises on missing key, HTTP errors, timeouts, and malformed
+    bodies so the caller can switch to the fallback.
+    A 400 json_validate_failed retries once with max_tokens doubled
+    (cap 1200). A 429 is not retried.
+    """
+
+    api_key = groq_api_key()
+    if not api_key:
+        raise RuntimeError("GROQ_API_KEY is not set.")
+
+    tokens = int(max_tokens) if max_tokens else None
+    payload = _groq_payload(messages, tokens)
     try:
-        return max(32, int(raw))
+        return _post_groq(api_key, payload)
+    except urllib.error.HTTPError as exc:
+        if (
+            exc.code == 400
+            and groq_error_code(exc) == "json_validate_failed"
+            and tokens
+        ):
+            retry_tokens = min(JSON_RETRY_TOKEN_CAP, tokens * 2)
+            if retry_tokens > tokens:
+                return _post_groq(api_key, _groq_payload(messages, retry_tokens))
+        raise
+
+
+def signed_in_max_tokens():
+    """Signed-in chat budget. Settings may raise this; the floor stays 700."""
+
+    raw = getattr(settings, "SENSEI_CHAT_MAX_TOKENS", SIGNED_IN_TOKEN_FLOOR)
+    try:
+        value = int(raw)
     except (TypeError, ValueError):
-        return 280
+        value = SIGNED_IN_TOKEN_FLOOR
+    return max(SIGNED_IN_TOKEN_FLOOR, value)
 
 
 def anonymous_max_tokens():
-    """Anonymous replies stay shorter to limit Groq cost."""
+    """Anonymous chat budget. Settings may raise this; the floor stays 500."""
 
-    raw = getattr(settings, "SENSEI_ANON_MAX_TOKENS", 160)
+    raw = getattr(settings, "SENSEI_ANON_MAX_TOKENS", ANON_TOKEN_FLOOR)
     try:
-        return max(32, int(raw))
+        value = int(raw)
     except (TypeError, ValueError):
-        return 160
+        value = ANON_TOKEN_FLOOR
+    return max(ANON_TOKEN_FLOOR, value)
 
 
 def complete(user, messages, user_text="", kind="chat"):
@@ -310,7 +416,7 @@ def complete(user, messages, user_text="", kind="chat"):
     except urllib.error.HTTPError as exc:
         _log_groq_failure(exc)
         if kind == "chat":
-            return json.dumps(fallback_payload(kind="busy", user_text=user_text))
+            return _chat_fallback_json(user_text, mode="signed_in")
         reason = "rate-limited" if exc.code == 429 else f"http-{exc.code}"
         return json.dumps(
             fallback_payload(kind=kind, user_text=user_text, reason=reason)
@@ -318,7 +424,7 @@ def complete(user, messages, user_text="", kind="chat"):
     except (urllib.error.URLError, TimeoutError, ValueError, RuntimeError, OSError) as exc:
         _log_groq_failure(exc)
         if kind == "chat":
-            return json.dumps(fallback_payload(kind="busy", user_text=user_text))
+            return _chat_fallback_json(user_text, mode="signed_in")
         return json.dumps(
             fallback_payload(kind=kind, user_text=user_text, reason="error")
         )
@@ -336,7 +442,7 @@ def complete_briefing(messages, fallback_text=""):
         return fallback
 
     try:
-        return call_groq(messages, max_tokens=120)
+        return call_groq(messages, max_tokens=BRIEFING_MAX_TOKENS)
     except urllib.error.HTTPError as exc:
         _log_groq_failure(exc)
         return fallback
@@ -378,7 +484,7 @@ def complete_thoth(messages, fallback_text=""):
         return fallback
 
     try:
-        return call_groq(messages, max_tokens=220)
+        return call_groq(messages, max_tokens=THOTH_MAX_TOKENS)
     except urllib.error.HTTPError as exc:
         _log_groq_failure(exc)
         return fallback
@@ -403,7 +509,7 @@ def complete_anonymous(messages, user_text=""):
         return call_groq(messages, max_tokens=anonymous_max_tokens())
     except urllib.error.HTTPError as exc:
         _log_groq_failure(exc)
-        return json.dumps(fallback_payload(kind="busy", user_text=user_text))
+        return _chat_fallback_json(user_text, mode="anonymous")
     except (urllib.error.URLError, TimeoutError, ValueError, RuntimeError, OSError) as exc:
         _log_groq_failure(exc)
-        return json.dumps(fallback_payload(kind="busy", user_text=user_text))
+        return _chat_fallback_json(user_text, mode="anonymous")

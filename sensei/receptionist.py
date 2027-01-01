@@ -6,7 +6,6 @@ receptionist reference; that module is not imported.
 """
 
 import hashlib
-import json
 import re
 
 from django.core.cache import cache
@@ -20,11 +19,11 @@ from .guardrails import (
     looks_like_escalation,
     looks_like_self_harm,
 )
-from .knowledge import facts_for_mode, links_for_mode, load_app_facts
+from .knowledge import links_for_mode, load_app_facts, select_facts_for_question
 
 
 FAQ_CACHE_SECONDS = 24 * 60 * 60
-MAX_HISTORY_TURNS = 6
+MAX_HISTORY_TURNS = 4
 CHAT_TEMPERATURE = 0.6
 
 EMAIL_RE = re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.IGNORECASE)
@@ -60,7 +59,6 @@ def format_locked_knowledge(locked_knowledge):
     for key, value in locked_knowledge.items():
         if value is None or value == "":
             continue
-        label = str(key).replace("_", " ").strip().title()
         if isinstance(value, list):
             items = []
             for item in value:
@@ -71,17 +69,13 @@ def format_locked_knowledge(locked_knowledge):
                 elif item:
                     items.append(str(item).strip())
             if items:
-                lines.append(f"- {label}:")
-                for entry in items:
-                    lines.append(f"  * {entry}")
+                lines.append(f"- {key}: " + " | ".join(items))
         elif isinstance(value, dict):
-            lines.append(f"- {label}:")
-            for sub_k, sub_v in value.items():
-                if sub_v:
-                    sub_label = str(sub_k).replace("_", " ").strip().title()
-                    lines.append(f"  * {sub_label}: {sub_v}")
+            parts = [f"{sub_k}: {sub_v}" for sub_k, sub_v in value.items() if sub_v]
+            if parts:
+                lines.append(f"- {key}: " + " | ".join(parts))
         else:
-            lines.append(f"- {label}: {str(value).strip()}")
+            lines.append(f"- {key}: {str(value).strip()}")
     return "\n".join(lines)
 
 
@@ -92,56 +86,36 @@ def conversation_guidance(mode):
     creator = facts.get("creator") or "Tony"
     lines = [
         "Conversation guidance:",
-        "- React to what the hunter actually said first, then give the fact that fits.",
-        "- Do not list every feature unless asked. Share only what fits the question.",
-        "- Keep replies to 1 to 3 short sentences.",
+        "- Answer the question asked. Share only facts that fit. 1 to 3 short sentences.",
         f"- If a question is outside the locked facts, say {creator} (the creator) can confirm. Do not invent an answer.",
         "- Never ask for passwords, emails, API keys, or proof images.",
-        "",
-        "When to reply with exactly ESCALATE:",
-        "- Bugs, account problems, injury, medical topics, self-harm topics, or repeat frustration.",
-        "- A request to speak to a person.",
-        "- Do NOT escalate ordinary FAQs, greetings, or training questions.",
+        "- Pain, numbness, or tingling means stop. Rest days stay free.",
+        "- Reply exactly ESCALATE for bugs, account problems, injury, medical or self-harm topics, repeat frustration, or a request to speak to a person. Do not escalate ordinary FAQs, greetings, or training questions.",
     ]
     if mode == "anonymous":
-        lines.extend(
-            [
-                "",
-                "Visitor actions:",
-                "- Answer FAQs from the locked facts.",
-                "- Registration is the primary call to action.",
-                "- You may offer the updates sign-up. Do not collect a password.",
-                "- proposed_actions must be []. judgment_verdict must be null.",
-            ]
+        lines.append(
+            "Visitor: registration is the next step. proposed_actions must be []. judgment_verdict must be null."
         )
     else:
-        lines.extend(
-            [
-                "",
-                "Member actions:",
-                "- Coach the next unlock-ladder step.",
-                "- You may propose a quest or goal; the hunter must confirm it.",
-                "- Never grant unlocks, points, XP, rank, titles, or Penalty Zone changes.",
-            ]
+        lines.append(
+            "Member: coach the next unlock step. You may propose a quest or goal; the hunter must confirm it."
         )
     return "\n".join(lines)
 
 
-def build_labelled_system_prompt(mode, persona_block, user_context=""):
+def build_labelled_system_prompt(mode, persona_block, user_context="", question=""):
     """Build the system prompt from labelled parts, Toni-style.
 
     User context stays in a separate block so hunter stats never
-    mix into the locked facts.
+    mix into the locked facts. Only the core facts and sections
+    that match `question` are injected.
     """
 
-    facts = facts_for_mode(mode)
+    facts = select_facts_for_question(mode, question)
     links = links_for_mode(mode)
     parts = [
         "PERSONA AND TONE",
         persona_block.strip(),
-        "",
-        "LOCKED FACTS JSON",
-        json.dumps(facts, ensure_ascii=True, sort_keys=True),
         "",
         "LOCKED FACTS",
         format_locked_knowledge(facts),

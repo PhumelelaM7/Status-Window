@@ -175,6 +175,7 @@ def chat_anonymous(request, user_text):
                     "anonymous",
                     history=history,
                     unlock_step=None,
+                    question=text,
                 )
                 raw = complete_anonymous(
                     redact_messages(
