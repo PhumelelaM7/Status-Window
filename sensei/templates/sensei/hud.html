@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
+{% load sensei_extras %}
 
 {% block title %}Mitoshi Sensei — Status Window{% endblock %}
 
@@ -8,6 +9,79 @@
     {% for message in messages %}
         <p class="flash-message">{{ message }}</p>
     {% endfor %}
+{% endif %}
+
+{% if show_intake %}
+<div class="hud-frame intake-card system-card" id="intake-question-card">
+    <span class="hud-corners" aria-hidden="true"></span>
+    <p class="hud-title">[ INTAKE {{ intake_question.step }} / {{ intake_question.total }} ]</p>
+    <div class="auth-rule"></div>
+    <p class="mitoshi-line">{{ intake_question.prompt }}</p>
+    <div class="intake-quick-answers">
+        {% for choice in intake_question.quick_answers %}
+            <form method="post" action="{% url 'sensei_onboarding_answer' %}">
+                {% csrf_token %}
+                <input type="hidden" name="answer" value="{{ choice }}">
+                <button type="submit" class="intake-choice">{{ choice }}</button>
+            </form>
+        {% endfor %}
+    </div>
+    <form method="post" action="{% url 'sensei_onboarding_answer' %}" class="sensei-chat-form">
+        {% csrf_token %}
+        <label for="intake-answer">OR WRITE YOUR OWN</label>
+        <textarea id="intake-answer" name="answer" rows="2" required
+                  placeholder="Answer in your own words..."></textarea>
+        <button type="submit">[ ANSWER ]</button>
+    </form>
+    <form method="post" action="{% url 'sensei_onboarding_skip' %}">
+        {% csrf_token %}
+        <button type="submit" class="btn-ghost">[ SKIP INTAKE ]</button>
+    </form>
+</div>
+{% endif %}
+
+{% if show_plan %}
+<div class="hud-frame plan-card system-card" id="proposed-plan-card">
+    <span class="hud-corners" aria-hidden="true"></span>
+    <p class="hud-title">[ PROPOSED STARTER PLAN ]</p>
+    <div class="auth-rule"></div>
+    <p class="mitoshi-line">{{ onboarding.plan_summary }}</p>
+    <p class="sensei-help">{{ onboarding.quit_line }}</p>
+    <p class="sensei-help">
+        {{ onboarding.proposed_plan.workout_days_per_week }} workout days each week
+        · {{ onboarding.proposed_plan.exercises_per_workout }} exercises per session
+        · daily 10-minute mobility
+        · {{ onboarding.proposed_plan.days }} days
+    </p>
+    <ul class="plan-quest-list">
+        {% for quest in onboarding.proposed_plan.quests %}
+            {% if quest.is_workout %}
+                <li>
+                    {{ quest.scheduled_date }} · {{ quest.anchor_time }} · {{ quest.title }}
+                    ·
+                    {% for exercise in quest.exercises %}
+                        {{ exercise.name }}{% if not forloop.last %}, {% endif %}
+                    {% endfor %}
+                </li>
+            {% endif %}
+        {% endfor %}
+        {% for quest in onboarding.proposed_plan.quests %}
+            {% if not quest.is_workout %}
+                <li>
+                    {{ quest.scheduled_date }} · {{ quest.anchor_time }} · {{ quest.title }}
+                </li>
+            {% endif %}
+        {% endfor %}
+    </ul>
+    <form method="post" action="{% url 'sensei_onboarding_accept' %}">
+        {% csrf_token %}
+        <button type="submit">[ ACCEPT PLAN ]</button>
+    </form>
+    <form method="post" action="{% url 'sensei_onboarding_adjust' %}">
+        {% csrf_token %}
+        <button type="submit" class="btn-ghost">[ ADJUST ]</button>
+    </form>
+</div>
 {% endif %}
 
 {% if unlock_progress.show_awakening %}
@@ -176,8 +250,8 @@
     <div class="sensei-thread" id="sensei-thread">
         {% for message in thread %}
             <div class="sensei-bubble {{ message.role }}">
-                <p class="sensei-role">{{ message.role|upper }}</p>
-                <p>{{ message.content }}</p>
+                <p class="sensei-role">{{ message.role|chat_speaker }}</p>
+                <p>{{ message.content|render_mitoshi_reply }}</p>
             </div>
         {% empty %}
             <p class="category-empty">No counsel yet. Speak, hunter.</p>

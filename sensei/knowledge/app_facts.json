@@ -1,0 +1,87 @@
+{
+  "version": "app-facts-v1",
+  "locked": true,
+  "app_name": "Status Window",
+  "what_it_is": "The Status Window is a cultivation mechanism you can use to help increase your consistency in all things.",
+  "cultivation_line": "This is the Status Window, a cultivation mechanism. Use it to forge consistency in all things.",
+  "workouts_are_the_backbone": "Working out is the backbone of consistency. Daily training comes first. Quests, the daily schedule, Focus mode, and Mind Training support that training.",
+  "ranks": {
+    "ladder": "Hunters rank from E to S. Rank is derived from level, never typed in by the hunter or by Mitoshi.",
+    "floors": "Rank E starts at level 1. Rank D starts at level 5. Rank C starts at level 10. Rank B starts at level 20. Rank A starts at level 30. Rank S starts at level 50.",
+    "status_lock": "Full Status rank, level, and XP stay locked until the hunter submits a first judgment to Mitoshi."
+  },
+  "xp_and_points": {
+    "level": "Level 1 starts at 0 XP. Each level needs 100 XP. Level and rank are recalculated from lifetime XP.",
+    "quest": "Completing a quest awards 10 points and 10 XP.",
+    "goal": "A passed goal completion report awards 50 points and 50 XP.",
+    "judgment": "A pass judgment awards 20 points and 25 XP. A partial judgment awards 10 points and 10 XP. A fail awards nothing.",
+    "mind_training": "Finishing today's Mind Training drill awards 5 points and 5 XP, once per local day.",
+    "penalty_freeze": "While the Penalty Zone locks rank progress, points can still move, but XP, level, and rank stay frozen."
+  },
+  "quests_and_tiers": {
+    "tiers": "Quests sit in three tiers: Essential, Flexible, and Optional. Each tier has its own mini-schedule on Today.",
+    "today": "Daily Quests open after the hunter first speaks with Mitoshi. The Today board shows the computed timeline after Start My Day.",
+    "complete": "A quest is marked complete on Today. Workout quests stay open until every linked exercise is ticked."
+  },
+  "workout_quests_and_rest_days": {
+    "library": "Workout quests link to a shared Exercise library of 12 movements: Push-up, Pike push-up, Bench dip, Squat, Reverse lunge, Glute bridge, Inverted/towel row, Superman, Plank, Mobility flow, Jumping jacks, and Burpee.",
+    "workout_rules": "A workout quest always counts as Essential and completes only after every linked exercise is done.",
+    "rest_days": "Weekly rest days are saved on the Status profile. Rest days skip the training streak: they neither break nor extend it. An empty rest day with no workout quest is free.",
+    "rest_day_workout": "A workout the hunter schedules on a rest day still counts if completed, and still opens the Penalty Zone if left unfinished.",
+    "missed_workout": "A past workout quest left incomplete after its end time opens the Penalty Zone.",
+    "mobility": "On a rest day the hunter can start a 10-minute Mobility flow session from Today."
+  },
+  "streaks": {
+    "day_streak": "The day streak counts consecutive cleared days ending today. If today is not cleared yet, the day streak is 0.",
+    "workout_streak": "The workout streak counts consecutive local days with a completed workout. Rest days are skipped. If today is an open training day, the streak still counts back from yesterday."
+  },
+  "penalty_zone": {
+    "what": "A failed judgment opens the Penalty Zone with a mandatory Recovery Quest. Rank progress freezes from tier 1. Focus-mode perks lock from tier 2.",
+    "tiers": "Penalty Zone tiers run from 1 to 3. Each failed judgment while a restriction is active can escalate the tier.",
+    "exit": "The hunter can clear the Penalty Zone by completing the Recovery Quest, or by waiting until the restriction expires. Tier 1 lasts 24 hours, tier 2 lasts 48 hours, and tier 3 lasts 72 hours.",
+    "thoth": "Only Thoth lifts the Penalty Zone early, and only during an audience after a completed goal while rank progress is frozen."
+  },
+  "judgments": {
+    "where": "On the Sensei page the hunter submits proof for a quest or a goal. Mitoshi returns pass, partial, or fail.",
+    "fail": "A fail opens the Penalty Zone. Django applies the rewards. Mitoshi never sets points or XP."
+  },
+  "goal_reports_and_proof": {
+    "report": "Tapping Complete on a goal opens Report to Mitoshi. The goal stays open until Mitoshi passes the report.",
+    "report_rules": "A report needs 40 to 1500 characters. The goal must be at least 24 hours old. If the goal has linked quests, at least 70 percent of them must be complete.",
+    "proof": "Proof is an optional JPEG, PNG, or WebP image up to 3 MB, and/or a URL. Major goals require proof.",
+    "proof_bonus": "A passing report that includes proof earns a Proof bonus of +15 XP. The bonus is reversed if the goal is later un-completed.",
+    "proof_archive": "The Proof Archive lists the hunter's reports that include proof.",
+    "verdicts": "A pass completes the goal, awards 50 points and 50 XP, and opens an Audience with Thoth. A partial leaves the goal open, awards 10 XP, and allows another report after 1 hour. A fail awards nothing. A second fail on the same goal within 7 days opens the Penalty Zone. The honesty checkbox caps a fail at partial."
+  },
+  "thoth_and_decrees": {
+    "master": "Thoth is Mitoshi's master. He weighs a completed goal after Mitoshi passes the report.",
+    "decree": "Thoth grants a title. If rank progress is not frozen, Thoth awards bonus XP: 100 plus 10 per kept quest, capped at 300. If rank progress is frozen, Thoth lifts the Penalty Zone instead of awarding that XP.",
+    "hall": "The Hall of Thoth opens after the hunter's first audience."
+  },
+  "mind_training": {
+    "unlock": "Mind Training opens with Focus mode after the hunter creates a first goal.",
+    "drills": "Today's drill is one of: memory palace, number chunking, active recall, names and faces, number pegs, word-list recall, a 3-minute breath focus drill, or a brain-health check-in covering sleep, water, movement, and a screen break.",
+    "medical": "Mind Training is coaching, not medical advice. Real health concerns belong with a doctor."
+  },
+  "unlock_ladder": {
+    "steps": "The unlock ladder is: speak with Mitoshi, then Daily Quests after the first message, then Goals after the first quest, then Focus mode and Mind Training after the first goal, then Report, Status rank, and day notes after the first judgment.",
+    "locks": "A locked page redirects to Mitoshi. Hiding a nav link is not the lock; Django enforces it."
+  },
+  "morning_briefing": {
+    "what": "Once per local calendar day, signed-in hunters see a morning briefing with today's workout, streak, and a short focus line.",
+    "cache": "The focus line is generated once and cached for that day. A reload does not ask Groq again."
+  },
+  "install_as_app": {
+    "pwa": "Status Window is an installable web app. Browsers allow the install on HTTPS or on localhost.",
+    "android": "On Android Chrome, open the menu and choose Install app or Add to Home screen.",
+    "iphone": "On iPhone Safari, tap Share, then Add to Home Screen."
+  },
+  "visitor_front_desk": {
+    "welcome": "Logged-out visitors meet Mitoshi on the welcome page. Registration is the primary next step.",
+    "caps": "Visitor counsel is capped at 6 messages per session, 20 messages per IP per day, and 280 characters per message.",
+    "waitlist": "A visitor may leave a first name and email for updates if they tick the consent box. No email is sent from that form.",
+    "register": "Daily Quests, Goals, and the rest of the System need an account."
+  },
+  "outside_facts": "If a question is outside these facts, Tony (the creator) can confirm. Do not invent an answer.",
+  "creator": "Tony"
+}

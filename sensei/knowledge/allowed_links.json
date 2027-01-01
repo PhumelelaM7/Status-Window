@@ -1,0 +1,18 @@
+{
+  "version": "allowed-links-v1",
+  "locked": true,
+  "links": [
+    {"name": "welcome", "label": "Welcome", "url": "/sensei/welcome/", "login_required": false},
+    {"name": "register", "label": "Register", "url": "/accounts/signup/", "login_required": false},
+    {"name": "login", "label": "Log in", "url": "/accounts/login/", "login_required": false},
+    {"name": "support", "label": "Support form", "url": "/sensei/support/", "login_required": false},
+    {"name": "waitlist", "label": "Updates sign-up", "url": "/sensei/waitlist/", "login_required": false},
+    {"name": "sensei", "label": "Mitoshi Sensei", "url": "/sensei/", "login_required": true},
+    {"name": "today", "label": "Today", "url": "/", "login_required": true},
+    {"name": "goals", "label": "Goals", "url": "/goals/", "login_required": true},
+    {"name": "proof_archive", "label": "Proof Archive", "url": "/goals/proof/", "login_required": true},
+    {"name": "status", "label": "Status", "url": "/accounts/profile/", "login_required": true},
+    {"name": "hall_of_thoth", "label": "Hall of Thoth", "url": "/sensei/thoth/hall/", "login_required": true},
+    {"name": "onboarding", "label": "Redo intake", "url": "/sensei/onboarding/", "login_required": true}
+  ]
+}

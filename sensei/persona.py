@@ -10,7 +10,7 @@ from .unlocks import NEXT_STEP_HINTS, STEP_SENSEI
 
 
 # Bump this when the owner changes Mitoshi's voice or rules.
-PERSONA_VERSION = "mitoshi-v5"
+PERSONA_VERSION = "mitoshi-v6"
 
 # Thoth speaks only at a goal audience. Django stores this on the record.
 THOTH_PERSONA_VERSION = "thoth-v1"
@@ -278,25 +278,43 @@ def unlock_context_line(unlock_step=None, next_action=None):
     )
 
 
+def persona_block(mode):
+    """Persona and tone section shared by both login states."""
+
+    goal = ANONYMOUS_GOAL if mode == "anonymous" else SIGNED_IN_GOAL
+    return "\n\n".join(
+        [
+            f"Persona version: {PERSONA_VERSION}.",
+            CHARACTER.strip(),
+            CULTIVATION.strip(),
+            goal.strip(),
+            MIND_TRAINING_MODE.strip(),
+            HARD_RULES.strip(),
+        ]
+    )
+
+
 def build_system_prompt(mode, unlock_step=None, next_action=None, extra_status=""):
-    """Build the full system prompt for anonymous or signed-in chat."""
+    """Build the full system prompt for anonymous or signed-in chat.
+
+    Labelled parts follow the Toni receptionist pattern: persona
+    and tone, locked facts, allowed links, conversation guidance,
+    then user context in a separate block.
+    """
 
     if mode not in {"anonymous", "signed_in"}:
         raise ValueError("mode must be 'anonymous' or 'signed_in'.")
 
-    goal = ANONYMOUS_GOAL if mode == "anonymous" else SIGNED_IN_GOAL
-    parts = [
-        f"Persona version: {PERSONA_VERSION}.",
-        CHARACTER.strip(),
-        CULTIVATION.strip(),
-        goal.strip(),
-        MIND_TRAINING_MODE.strip(),
-        HARD_RULES.strip(),
-        unlock_context_line(unlock_step=unlock_step, next_action=next_action),
-    ]
+    from .receptionist import build_labelled_system_prompt
+
+    user_bits = [unlock_context_line(unlock_step=unlock_step, next_action=next_action)]
     if extra_status:
-        parts.append(extra_status.strip())
-    return "\n\n".join(parts)
+        user_bits.append(extra_status.strip())
+    return build_labelled_system_prompt(
+        mode,
+        persona_block(mode),
+        user_context="\n".join(user_bits),
+    )
 
 
 def build_chat_messages(
@@ -320,11 +338,15 @@ def build_chat_messages(
         }
     ]
     messages.extend(few_shot_messages(mode))
-    for row in history or []:
-        role = row.get("role")
-        content = row.get("content")
-        if role in {"user", "assistant"} and content:
-            messages.append({"role": role, "content": content})
+    from .receptionist import redact_for_model, trim_history_turns
+
+    for row in trim_history_turns(history):
+        messages.append(
+            {
+                "role": row["role"],
+                "content": redact_for_model(row["content"]),
+            }
+        )
     return messages
 
 
@@ -380,6 +402,7 @@ def persona_text_for_owner():
             "MIND TRAINING MODE\n" + MIND_TRAINING_MODE.strip(),
             "HARD RULES\n" + HARD_RULES.strip(),
             "THOTH PERSONA\n" + THOTH_CHARACTER.strip(),
+            "FRONT DESK\nVisitors get locked facts and allowlisted links. Members get coaching. Outside facts, Tony (the creator) can confirm. Reply exactly ESCALATE for bugs, account problems, injury, medical or self-harm topics, or repeat frustration.",
             "FEW-SHOT EXAMPLES\n" + "\n".join(shots),
         ]
     )

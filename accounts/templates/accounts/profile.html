@@ -136,6 +136,9 @@
     </div>
     <button type="submit">SAVE REST DAYS</button>
 </form>
+<p class="auth-switch">
+    <a href="{% url 'sensei_onboarding' %}">[ REDO MITOSHI INTAKE ]</a>
+</p>
 {% if rest_form.errors %}
     {{ rest_form.errors }}
 {% endif %}

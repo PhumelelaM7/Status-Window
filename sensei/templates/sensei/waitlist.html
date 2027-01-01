@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+
+{% block title %}Updates — Status Window{% endblock %}
+
+{% block body_class %}auth-body{% endblock %}
+
+{% block content %}
+{% if messages %}
+    {% for message in messages %}
+        <p class="flash-message">{{ message }}</p>
+    {% endfor %}
+{% endif %}
+
+<div class="hud-frame system-card welcome-card" id="waitlist-card">
+    <span class="hud-corners" aria-hidden="true"></span>
+    <p class="hud-title">[ UPDATES ]</p>
+    <div class="auth-rule"></div>
+    <p class="mitoshi-line">Leave a first name and email if you want updates. Register remains the way to begin training.</p>
+    <form method="post" action="{% url 'sensei_waitlist_submit' %}" class="sensei-chat-form">
+        {% csrf_token %}
+        <label for="waitlist-first-name">FIRST NAME</label>
+        <input id="waitlist-first-name" name="first_name" type="text" maxlength="80" required>
+        <label for="waitlist-email">EMAIL</label>
+        <input id="waitlist-email" name="email" type="email" required>
+        <label class="waitlist-consent">
+            <input type="checkbox" name="consent" value="1" required>
+            I consent to Status Window storing my first name and email for updates. No email is sent from this form.
+        </label>
+        <button type="submit">[ JOIN THE UPDATES LIST ]</button>
+    </form>
+    <a class="begin-btn welcome-register" href="{% url 'signup' %}">[ REGISTER ]</a>
+    <p class="auth-switch"><a href="{% url 'sensei_welcome' %}">[ BACK TO MITOSHI ]</a></p>
+</div>
+{% endblock %}

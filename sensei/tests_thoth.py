@@ -248,7 +248,7 @@ class ThothAudienceFlowTests(TestCase):
         )
 
     def test_persona_contains_master_relationship(self):
-        self.assertEqual(PERSONA_VERSION, "mitoshi-v5")
+        self.assertEqual(PERSONA_VERSION, "mitoshi-v6")
         prompt = build_system_prompt("signed_in", unlock_step=4)
         self.assertIn("Thoth", prompt)
         self.assertIn("master", prompt.lower())

@@ -247,9 +247,9 @@ class MindTrainingPersonaTests(TestCase):
     """Persona v2 coaches drills and never uses forbidden brand names."""
 
     def test_persona_version_and_mode_section(self):
-        self.assertEqual(PERSONA_VERSION, "mitoshi-v5")
+        self.assertEqual(PERSONA_VERSION, "mitoshi-v6")
         prompt = build_system_prompt("signed_in", unlock_step=3)
-        self.assertIn("mitoshi-v5", prompt)
+        self.assertIn("mitoshi-v6", prompt)
         self.assertIn("memory palace", prompt.lower())
         self.assertIn("see a doctor", prompt.lower())
         self.assertIn("cultivation mechanism", prompt.lower())

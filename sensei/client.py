@@ -85,6 +85,15 @@ def fallback_payload(kind="chat", user_text="", reason="offline"):
     """
 
     text = (user_text or "").strip()
+    if kind == "busy":
+        return {
+            "reply": "The desk is busy, hunter. Try again in a minute.",
+            "proposed_actions": [],
+            "judgment_verdict": None,
+            "confidence": 1.0,
+            "reason": "Groq busy or rate-limited.",
+        }
+
     if kind == "capped":
         return {
             "reply": (
@@ -224,7 +233,7 @@ def call_groq(messages, max_tokens=None):
     payload = {
         "model": groq_model(),
         "messages": messages,
-        "temperature": 0.3,
+        "temperature": 0.6,
         "response_format": {"type": "json_object"},
     }
     if max_tokens:
@@ -282,11 +291,15 @@ def complete(user, messages, user_text="", kind="chat"):
     try:
         return call_groq(messages, max_tokens=signed_in_max_tokens())
     except urllib.error.HTTPError as exc:
+        if kind == "chat":
+            return json.dumps(fallback_payload(kind="busy", user_text=user_text))
         reason = "rate-limited" if exc.code == 429 else f"http-{exc.code}"
         return json.dumps(
             fallback_payload(kind=kind, user_text=user_text, reason=reason)
         )
     except (urllib.error.URLError, TimeoutError, ValueError, RuntimeError, OSError):
+        if kind == "chat":
+            return json.dumps(fallback_payload(kind="busy", user_text=user_text))
         return json.dumps(
             fallback_payload(kind=kind, user_text=user_text, reason="error")
         )
@@ -344,12 +357,7 @@ def complete_anonymous(messages, user_text=""):
 
     try:
         return call_groq(messages, max_tokens=anonymous_max_tokens())
-    except urllib.error.HTTPError as exc:
-        reason = "rate-limited" if exc.code == 429 else f"http-{exc.code}"
-        return json.dumps(
-            fallback_payload(kind="anonymous", user_text=user_text, reason=reason)
-        )
+    except urllib.error.HTTPError:
+        return json.dumps(fallback_payload(kind="busy", user_text=user_text))
     except (urllib.error.URLError, TimeoutError, ValueError, RuntimeError, OSError):
-        return json.dumps(
-            fallback_payload(kind="anonymous", user_text=user_text, reason="error")
-        )
+        return json.dumps(fallback_payload(kind="busy", user_text=user_text))
